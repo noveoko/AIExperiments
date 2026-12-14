@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watercolor Studio — Environmental Physics</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root {
+    --bg: #f1efea;
+    --fg: #2a2825;
+    --pn: #e4e1da;
+    --accent: #9a4322;
+    --panel: rgba(228, 225, 218, 0.92);
+    --panel-border: rgba(128, 128, 128, 0.28);
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1b1a19;
+      --fg: #e8e5df;
+      --pn: #2a2826;
+      --panel: rgba(42, 40, 38, 0.94);
+      --panel-border: rgba(255, 255, 255, 0.12);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1a19;
+    --fg: #e8e5df;
+    --pn: #2a2826;
+    --panel: rgba(42, 40, 38, 0.94);
+    --panel-border: rgba(255, 255, 255, 0.12);
+  }
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    font: 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    user-select: none;
+  }
+  #app {
+    display: flex;
+    height: 100%;
+    position: relative;
+  }
+  main {
+    flex: 1;
+    position: relative;
+    background: #faf6ee;
+    overflow: hidden;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+    display: block;
+    transform-origin: center center;
+    will-change: transform;
+  }
+  /* Floating control panel */
+  aside {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: 268px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    padding: 14px 12px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 10;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+  }
+  aside.collapsed {
+    transform: translateX(-290px);
+    opacity: 0;
+    pointer-events: none;
+  }
+  #panelToggle {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 11;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid var(--panel-border);
+    background: var(--panel);
+    backdrop-filter: blur(8px);
+    color: var(--fg);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  aside.collapsed ~ #panelToggle {
+    left: 16px;
+  }
+  h1 {
+    font-size: 15px;
+    margin: 0 0 2px 36px;
+    line-height: 36px;
+    letter-spacing: -0.01em;
+    font-weight: 650;
+  }
+  .sec {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.55;
+    margin: 4px 0 2px;
+    font-weight: 600;
+  }
+  .g {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .pg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .sw {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    border: 1.5px solid rgba(128,128,128,0.35);
+    padding: 0;
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+  .sw:hover { transform: scale(1.06); }
+  .sw.on {
+    outline: 2.5px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .r {
+    display: flex;
+    gap: 6px;
+  }
+  .r button { flex: 1; }
+  button, select {
+    font: inherit;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid rgba(128,128,128,0.35);
+    border-radius: 8px;
+    padding: 6px 8px;
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(0.96); }
+  button.on {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .paper-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1.5px solid rgba(128,128,128,0.3);
+    background: var(--bg);
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  .paper-card:hover { transform: translateY(-1px); }
+  .paper-card.on {
+    outline: 2.5px solid var(--accent);
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+  .paper-preview {
+    height: 24px;
+    background: #f5f0e6;
+    position: relative;
+    overflow: hidden;
+  }
+  .paper-name {
+    font-size: 11.5px;
+    padding: 4px 6px 5px;
+    text-align: center;
+    font-weight: 500;
+  }
+  label {
+    display: block;
+    margin: 4px 0;
+  }
+  .lr {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .val {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+    font-size: 11.5px;
+  }
+  input[type="range"] {
+    width: 100%;
+    margin: 3px 0 1px;
+    cursor: pointer;
+    accent-color: var(--accent);
+  }
+  details {
+    border-radius: 10px;
+    background: rgba(128,128,128,0.08);
+    padding: 2px 8px 8px;
+    border: 1px solid rgba(128,128,128,0.16);
+  }
+  details summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 2px;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after {
+    content: "▸";
+    font-size: 11px;
+    opacity: 0.6;
+    transition: transform 0.15s ease;
+  }
+  details[open] summary::after { transform: rotate(90deg); }
+  .env-presets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 4px 0 6px;
+  }
+  .env-presets button {
+    font-size: 10.5px;
+    padding: 4px 4px;
+  }
+  .env-readout {
+    font-size: 10.5px;
+    opacity: 0.72;
+    background: rgba(128,128,128,0.1);
+    border-radius: 6px;
+    padding: 4px 6px;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+  }
+  #st, .h {
+    opacity: 0.7;
+    font-size: 11.5px;
+    line-height: 1.35;
+    margin-top: 2px;
+  }
+  .h { font-size: 11px; }
+  /* Canvas overlays */
+  #tiltShade {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+  #hud {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    pointer-events: none;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: rgba(32, 30, 28, 0.76);
+    color: #f7f4ee;
+    backdrop-filter: blur(6px);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    z-index: 3;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+  #hud svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .hud-sep { opacity: 0.35; }
+  #demoBar {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: rgba(28, 26, 24, 0.88);
+    color: #faf6ee;
+    backdrop-filter: blur(8px);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.28);
+    z-index: 5;
+    max-width: calc(100% - 32px);
+  }
+  #demoBar.show { display: flex; }
+  #demoDot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #f2b705;
+    animation: pulse 1.1s infinite ease-in-out;
+  }
+  #demoStopHud {
+    background: rgba(255,255,255,0.16);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  #ghostBrush {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.9);
+    box-shadow: 0 0 0 1px rgba(25,22,18,0.55), 0 3px 12px rgba(0,0,0,0.22);
+    transform: translate(-50%, -50%);
+    display: none;
+    z-index: 4;
+  }
+  .demoBox {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 10px;
+    background: rgba(128,128,128,0.08);
+    border: 1px solid rgba(128,128,128,0.2);
+  }
+  .mix-area {
+    height: 36px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #f8f4ec, #efeae0);
+    border: 1px dashed rgba(128,128,128,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    opacity: 0.65;
+    margin-top: 4px;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.82); }
+  }
+  @media (max-width: 720px) {
+    aside {
+      width: min(280px, calc(100vw - 24px));
+      top: 8px; left: 8px; bottom: auto;
+      max-height: 62vh;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="panelToggle" type="button" aria-label="Toggle controls" title="Show / hide controls">☰</button>
+  <aside id="panel">
+    <h1>Watercolor Studio</h1>
+
+    <div class="demoBox">
+      <div class="sec" style="margin:0">Live Demo</div>
+      <select id="demoPick" aria-label="Choose painting for demo">
+        <option value="wave">Hokusai · The Great Wave</option>
+        <option value="sunrise">Monet · Impression, Sunrise</option>
+      </select>
+      <button id="demoBtn" type="button">▶ Start Demo</button>
+    </div>
+
+    <div>
+      <div class="sec">Pigments</div>
+      <div class="g" id="sw"></div>
+      <div class="mix-area" id="mixPreview">Mix on paper or drop water for blooms</div>
+    </div>
+
+    <div>
+      <div class="sec">Tools</div>
+      <div class="r">
+        <button id="tb" type="button" class="on">Brush</button>
+        <button id="tw" type="button">Water</button>
+        <button id="tl" type="button">Lift</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec">Paper Surface</div>
+      <div class="pg" id="papers"></div>
+    </div>
+
+    <div id="basicSliders"></div>
+
+    <details id="envPanel" open>
+      <summary>Studio Environment</summary>
+      <div class="env-presets">
+        <button type="button" data-env="studio" title="21°C, 50% RH, rigid table">Studio</button>
+        <button type="button" data-env="plein" title="29°C, 32% RH, breezy easel">Plein Air</button>
+        <button type="button" data-env="misty" title="14°C, 82% RH, damp paper">Coastal Mist</button>
+      </div>
+      <div id="envSliders"></div>
+      <div class="r" style="margin-top:6px;">
+        <button id="mistBtn" type="button" title="Spray a fine mist across the sheet for wet-on-wet painting">Mist paper (+20%)</button>
+      </div>
+      <div class="env-readout" id="envReadout">Evap: 1.00× · Fluidity: 1.00× · Stretched flat</div>
+    </details>
+
+    <details id="advanced">
+      <summary>Pigment &amp; Fiber Physics</summary>
+      <div id="advSliders"></div>
+    </details>
+
+    <div class="r">
+      <button id="dry" type="button">Dry now</button>
+      <button id="clr" type="button">New paper</button>
+    </div>
+
+    <div id="st">Ready · select a pigment and paint</div>
+    <div class="h">Lower board stability lets unstretched paper buckle when wet and sways washes on an easel.</div>
+  </aside>
+
+  <main>
+    <canvas id="c"></canvas>
+    <div id="tiltShade"></div>
+    <div id="ghostBrush"></div>
+    <div id="hud" title="Active paper, board tilt, room temperature, and relative humidity">
+      <svg id="tiltIcon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <line x1="2" y1="13" x2="14" y2="13"/>
+        <line x1="3" y1="13" x2="13" y2="13" id="boardLine"/>
+      </svg>
+      <span id="hudText">Cold Press · 0°</span>
+      <span class="hud-sep">|</span>
+      <span id="hudEnv">21°C · 50% RH · 0% wet</span>
+    </div>
+    <div id="demoBar" role="status" aria-live="polite">
+      <span id="demoDot"></span>
+      <span id="demoCaption">Preparing studio…</span>
+      <button id="demoStopHud" type="button">Stop</button>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = s => document.querySelector(s);
+  const cv = $('#c');
+  const main = $('main');
+  const ctx = cv.getContext('2d', { alpha: false });
+  const panel = $('#panel');
+  const panelToggle = $('#panelToggle');
+
+  let panelOpen = true;
+  panelToggle.onclick = () => {
+    panelOpen = !panelOpen;
+    panel.classList.toggle('collapsed', !panelOpen);
+  };
+
+  const cw = Math.max(240, main.clientWidth || 800);
+  const ch = Math.max(240, main.clientHeight || 600);
+  const sc = Math.min(1, Math.sqrt(3e5 / (cw * ch)));
+  const W = Math.max(64, (cw * sc) | 0);
+  const H = Math.max(64, (ch * sc) | 0);
+  const N = W * H;
+  cv.width = W;
+  cv.height = H;
+
+  const F = () => new Float32Array(N);
+  const G5 = () => [F(), F(), F(), F(), F()];
+  const sw = F(), bw = F(), U = F(), V = F();
+  const P = G5(), T = G5(), D = G5().slice(0, 4);
+  const Ts = F(), Tb = F(), EU = F(), EV = F(), Dt = F();
+  const Wm = new Uint8Array(N);
+  const Hbase = F();
+  const Hbuckle = F();
+  const Hh = F();
+  const Sh = F().fill(1);
+  const PC = [0.975, 0.958, 0.92];
+
+  const S = {
+    tilt: 0,
+    size: 22,
+    water: 0.7,
+    load: 1.0,
+    temp: 21,
+    humidity: 50,
+    moisture: 0,
+    stability: 95,
+    gran: 1.0,
+    dry: 1.0,
+    absorb: 1.0,
+    edge: 0.8
+  };
+
+  const hs = (x, y) => {
+    let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  const vn = (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    let fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const a = hs(ix, iy), b = hs(ix + 1, iy), c = hs(ix, iy + 1), d = hs(ix + 1, iy + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const b1 = vn(x / 52.0 + 13, y / 52.0 + 7) - 0.5;
+      const b2 = vn(x / 26.0 + 71, y / 26.0 + 31) - 0.5;
+      Hbuckle[y * W + x] = 0.68 * b1 + 0.32 * b2;
+    }
+  }
+
+  const PAPERS = {
+    cold: {
+      name: 'Cold Press',
+      desc: 'Classic medium cotton tooth with balanced absorbency & granulation',
+      rgb: [0.975, 0.958, 0.920], shade: 0.72, absorbMul: 1.0, wickX: 0.09, wickY: 0.09, dryMul: 1.0, granMul: 1.0, warpMul: 1.0,
+      height(x, y) {
+        return 0.28 * vn(x / 2.6, y / 2.6) + 0.30 * vn(x / 6.0 + 50, y / 6.0) + 0.27 * vn(x / 14.0 + 90, y / 14.0) + 0.15 * vn(x / 40.0 + 7, y / 40.0);
+      }
+    },
+    hot: {
+      name: 'Hot Press',
+      desc: 'Smooth, bright satin finish with crisp edges & minimal granulation',
+      rgb: [0.986, 0.975, 0.948], shade: 0.24, absorbMul: 0.78, wickX: 0.125, wickY: 0.125, dryMul: 0.92, granMul: 0.32, warpMul: 1.15,
+      height(x, y) {
+        const v = 0.22 * vn(x / 3.5 + 11, y / 3.5) + 0.38 * vn(x / 12.0 + 37, y / 12.0) + 0.40 * vn(x / 36.0 + 83, y / 36.0);
+        return 0.48 + (v - 0.5) * 0.36;
+      }
+    },
+    rough: {
+      name: 'Rough',
+      desc: 'Deep mountain-and-valley tooth for bold dry-brush & heavy granulation',
+      rgb: [0.966, 0.946, 0.904], shade: 1.28, absorbMul: 1.12, wickX: 0.075, wickY: 0.075, dryMul: 1.08, granMul: 1.65, warpMul: 0.75,
+      height(x, y) {
+        const m = 0.42 * vn(x / 3.2 + 19, y / 3.2) + 0.34 * vn(x / 8.5 + 61, y / 8.5) + 0.24 * vn(x / 24.0 + 105, y / 24.0);
+        return Math.min(1, Math.max(0, 0.5 + (m - 0.5) * 1.48));
+      }
+    },
+    rice: {
+      name: 'Rice / Washi',
+      desc: 'Warm Japanese kozo fiber paper with high absorbency & feathered wicking',
+      rgb: [0.962, 0.935, 0.875], shade: 0.65, absorbMul: 1.45, wickX: 0.165, wickY: 0.115, dryMul: 1.18, granMul: 0.85, warpMul: 1.45,
+      height(x, y) {
+        const f1 = Math.sin((x * 0.42 + y * 0.11) + 3.2 * vn(x / 11, y / 11));
+        const f2 = Math.sin((x * 0.14 - y * 0.38) + 2.8 * vn(x / 9 + 41, y / 9));
+        const fiber = Math.pow(Math.max(0, f1), 5) * 0.34 + Math.pow(Math.max(0, f2), 5) * 0.30;
+        const base = 0.42 * vn(x / 5.0 + 17, y / 5.0) + 0.58 * vn(x / 22.0 + 73, y / 22.0);
+        return Math.min(1, Math.max(0, base * 0.72 + fiber));
+      }
+    }
+  };
+
+  let activePaperKey = 'cold';
+  let activePaper = PAPERS.cold;
+  let ax0 = W, ay0 = H, ax1 = -1, ay1 = -1;
+  let dx0 = W, dy0 = H, dx1 = -1, dy1 = -1;
+  let avgMoisturePct = 0;
+  let simTime = 0;
+
+  const mark = (a, b, c, d) => { dx0 = Math.min(dx0, a); dy0 = Math.min(dy0, b); dx1 = Math.max(dx1, c); dy1 = Math.max(dy1, d); };
+
+  function getEnvFactors() {
+    const esat = 0.61078 * Math.exp((17.27 * S.temp) / (S.temp + 237.3));
+    const eact = esat * (S.humidity / 100);
+    const vpd = Math.max(0.04, esat - eact);
+    const evapFactor = Math.max(0.12, Math.min(3.5, vpd / 1.243));
+    const fluidity = Math.max(0.55, Math.min(1.55, 1 + (S.temp - 21) * 0.023));
+    const unmounted = 1 - S.stability / 100;
+    return { vpd, evapFactor, fluidity, unmounted };
+  }
+
+  function updateHud() {
+    const deg = Math.round(S.tilt);
+    $('#hudText').textContent = `${activePaper.name} · ${deg}°`;
+    $('#hudEnv').textContent = `${Math.round(S.temp)}°C · ${Math.round(S.humidity)}% RH · ${Math.round(avgMoisturePct)}% wet`;
+
+    const radAngle = (deg * Math.PI) / 180;
+    const x2 = 3 + 10 * Math.cos(radAngle);
+    const y2 = 13 - 10 * Math.sin(radAngle);
+    const bl = $('#boardLine');
+    if (bl) { bl.setAttribute('x2', x2.toFixed(2)); bl.setAttribute('y2', y2.toFixed(2)); }
+
+    const shade = $('#tiltShade');
+    if (shade) {
+      const alpha = (deg / 90) * 0.11;
+      shade.style.background = `linear-gradient(180deg, rgba(25,20,15,${alpha.toFixed(3)}) 0%, rgba(25,20,15,0) 24%)`;
+    }
+
+    const { evapFactor, fluidity, unmounted } = getEnvFactors();
+    const stateLabel = unmounted > 0.55 ? 'Buckling / Easel sway' : unmounted > 0.2 ? 'Lightly taped' : 'Stretched flat';
+    const readout = $('#envReadout');
+    if (readout) {
+      readout.textContent = `Evap: ${evapFactor.toFixed(2)}× · Fluidity: ${fluidity.toFixed(2)}× · ${stateLabel}`;
+    }
+  }
+
+  function recomputeTopography(x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1) {
+    const unmounted = 1 - S.stability / 100;
+    const warpAmp = unmounted * 0.52 * activePaper.warpMul;
+
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = y * W + x;
+        const swell = bw[i] * warpAmp;
+        Hh[i] = Math.min(1, Math.max(0, Hbase[i] + Hbuckle[i] * swell));
+      }
+    }
+    const sx0 = Math.max(1, x0), sy0 = Math.max(1, y0);
+    const sx1 = Math.min(W - 2, x1), sy1 = Math.min(H - 2, y1);
+    for (let y = sy0; y <= sy1; y++) {
+      for (let x = sx0; x <= sx1; x++) {
+        const i = y * W + x;
+        Sh[i] = 1 + activePaper.shade * (Hh[i - W - 1] - Hh[i + W + 1]);
+      }
+    }
+  }
+
+  function applyPaper(key, announce = true) {
+    const p = PAPERS[key] || PAPERS.cold;
+    activePaperKey = key; activePaper = p;
+    PC[0] = p.rgb[0]; PC[1] = p.rgb[1]; PC[2] = p.rgb[2];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        Hbase[y * W + x] = p.height(x, y);
+      }
+    }
+    recomputeTopography(0, 0, W - 1, H - 1);
+    document.querySelectorAll('#papers button, #papers .paper-card').forEach(btn => {
+      btn.classList.toggle('on', btn.dataset.paper === key);
+    });
+    updateHud();
+    mark(0, 0, W - 1, H - 1);
+    if (announce && !demo.active) $('#st').textContent = `${p.name} · ${p.desc}`;
+  }
+
+  function applyPaperMoisture(pct, mode = 'set') {
+    const target = Math.max(0, Math.min(0.85, pct / 100));
+    let sum = 0;
+    for (let i = 0; i < N; i++) {
+      const jitter = 0.9 + 0.2 * hs(i % W, (i / W) | 0);
+      const val = Math.min(0.95, target * jitter);
+      if (mode === 'add') {
+        bw[i] = Math.min(0.95, bw[i] + val);
+      } else {
+        bw[i] = val;
+      }
+      if (bw[i] > 0.14) Wm[i] = 1;
+      sum += bw[i];
+    }
+    avgMoisturePct = (sum / N) * 100;
+    S.moisture = Math.min(85, Math.round(avgMoisturePct));
+    const ref = sliderRefs.moisture;
+    if (ref) {
+      ref.inp.value = S.moisture;
+      ref.valEl.textContent = ref.fmt(S.moisture);
+    }
+    recomputeTopography(0, 0, W - 1, H - 1);
+    ax0 = 1; ay0 = 1; ax1 = W - 2; ay1 = H - 2;
+    mark(0, 0, W - 1, H - 1);
+    updateHud();
+  }
+
+  const PG = [
+    ['Lemon Yellow', '#f3dc17', 0.0, 0.30],
+    ['Cadmium Yellow', '#f2b705', 0.0, 0.70],
+    ['Yellow Ochre', '#c99a3b', 0.4, 0.50],
+    ['Burnt Sienna', '#9a4322', 0.8, 0.30],
+    ['Cadmium Red', '#d92b1e', 0.1, 0.75],
+    ['Alizarin Crimson', '#9b1233', 0.0, 0.00],
+    ['Ultramarine', '#2a3a9a', 1.0, 0.10],
+    ['Cobalt Blue', '#2d6cb5', 0.6, 0.25],
+    ['Phthalo Blue', '#0e4a86', 0.0, 0.00],
+    ['Viridian', '#12806a', 0.3, 0.10],
+    ['Sap Green', '#5a8a1f', 0.1, 0.05],
+    ['Burnt Umber', '#5c3b25', 0.6, 0.30],
+    ['Payne’s Gray', '#3a4752', 0.3, 0.10]
+  ];
+
+  let ck = [0, 0, 0], cs = 0, cg = 0, tool = 'brush', cur = 'brush';
+
+  const setCol = (h, g, o) => {
+    cs = 0.08 + 1.2 * o;
+    cg = g * cs;
+    ck = [1, 3, 5].map(i => {
+      const c = Math.min(0.98, Math.max(0.03, parseInt(h.substr(i, 2), 16) / 255));
+      return (cs * (1 - c) * (1 - c)) / (2 * c);
+    });
+  };
+
+  function setTool(t) {
+    tool = t;
+    [['tb', 'brush'], ['tw', 'water'], ['tl', 'lift']].forEach(([id, n]) => {
+      $('#' + id).classList.toggle('on', n === t);
+    });
+  }
+
+  function selectPigment(nameOrHex, g = 0.2, o = 0.15) {
+    const idx = PG.findIndex(p => p[0].toLowerCase() === nameOrHex.toLowerCase());
+    if (idx >= 0) {
+      const [, h, pg, po] = PG[idx];
+      setCol(h, pg, po);
+      document.querySelectorAll('.sw').forEach((x, i) => x.classList.toggle('on', i === idx));
+      $('#mixPreview').style.background = `linear-gradient(135deg, ${h}88, #efeae0)`;
+      return h;
+    }
+    setCol(nameOrHex, g, o);
+    document.querySelectorAll('.sw').forEach(x => x.classList.remove('on'));
+    return nameOrHex;
+  }
+
+  const swGrid = $('#sw');
+  PG.forEach(([n, h, g, o], j) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sw';
+    b.dataset.name = n;
+    b.title = `${n} · granulation ${g} · opacity ${o}`;
+    b.style.background = h;
+    b.onclick = () => {
+      setCol(h, g, o);
+      document.querySelectorAll('.sw').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      setTool('brush');
+      $('#mixPreview').style.background = `linear-gradient(135deg, ${h}88, #efeae0)`;
+    };
+    swGrid.append(b);
+    if (j === 6) b.click();
+  });
+
+  $('#tb').onclick = () => setTool('brush');
+  $('#tw').onclick = () => setTool('water');
+  $('#tl').onclick = () => setTool('lift');
+
+  const paperGrid = $('#papers');
+  Object.entries(PAPERS).forEach(([key, p]) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'paper-card';
+    card.dataset.paper = key;
+    card.title = p.desc;
+    const prev = document.createElement('div');
+    prev.className = 'paper-preview';
+    prev.style.background = `rgb(${Math.round(p.rgb[0]*255)},${Math.round(p.rgb[1]*255)},${Math.round(p.rgb[2]*255)})`;
+    const name = document.createElement('div');
+    name.className = 'paper-name';
+    name.textContent = p.name.replace(' / Washi', '');
+    card.append(prev, name);
+    card.onclick = () => applyPaper(key, true);
+    paperGrid.append(card);
+  });
+
+  const sliderRefs = {};
+  function buildSlider(k, l, a, b, s, fmt, container, tip = '') {
+    const target = typeof container === 'string' ? $(container) : container;
+    if (!target) return;
+    const d = document.createElement('label');
+    if (tip) d.title = tip;
+    d.innerHTML = `<span class="lr"><span>${l}</span><span class="val">${fmt(S[k])}</span></span><input type="range" min="${a}" max="${b}" step="${s}" value="${S[k]}">`;
+    const inp = d.querySelector('input');
+    const valEl = d.querySelector('.val');
+    sliderRefs[k] = { inp, valEl, fmt };
+    inp.oninput = e => {
+      S[k] = +e.target.value;
+      valEl.textContent = fmt(S[k]);
+      if (k === 'tilt') { updateHud(); wakeWetCells(); }
+      else if (k === 'temp' || k === 'humidity') { updateHud(); wakeWetCells(); }
+      else if (k === 'stability') {
+        recomputeTopography(0, 0, W - 1, H - 1);
+        mark(0, 0, W - 1, H - 1);
+        updateHud();
+        wakeWetCells();
+      } else if (k === 'moisture') {
+        applyPaperMoisture(S[k], 'set');
+      }
+    };
+    if (k === 'tilt') {
+      d.ondblclick = () => setParam('tilt', 0);
+    }
+    target.append(d);
+  }
+
+  [
+    ['size', 'Brush size', 3, 80, 1, v => v + 'px', '#basicSliders', 'Brush tip diameter'],
+    ['water', 'Brush water', 0.05, 1, 0.01, v => Math.round(v * 100) + '%', '#basicSliders', 'Amount of water carried in bristles'],
+    ['load', 'Pigment load', 0.2, 2.5, 0.01, v => v.toFixed(2), '#basicSliders', 'Concentration of pigment in brush'],
+    ['tilt', 'Board tilt', 0, 90, 1, v => v + '°', '#basicSliders', 'Gravity angle (0° flat, 90° vertical). Double-click to reset.']
+  ].forEach(args => buildSlider(...args));
+
+  [
+    ['temp', 'Room temp', 5, 40, 1, v => v + '°C', '#envSliders', 'Warmer air lowers water viscosity and accelerates evaporation'],
+    ['humidity', 'Air humidity', 10, 95, 1, v => v + '% RH', '#envSliders', 'High humidity slows drying and keeps washes open for blooms'],
+    ['moisture', 'Paper moisture', 0, 85, 1, v => v + '%', '#envSliders', 'Pre-wet dampness of the sheet (wet-on-wet readiness)'],
+    ['stability', 'Board stability', 0, 100, 1, v => v + '%', '#envSliders', '100% = stretched on rigid table; 0% = unstretched sheet on breezy field easel']
+  ].forEach(args => buildSlider(...args));
+
+  [
+    ['gran', 'Granulation', 0, 2, 0.01, v => v.toFixed(2), '#advSliders', 'Tendency of heavy pigments to settle in paper valleys'],
+    ['dry', 'Base dry rate', 0.15, 3, 0.01, v => v.toFixed(2) + '×', '#advSliders', 'Baseline evaporation multiplier'],
+    ['absorb', 'Paper absorbency', 0.2, 3, 0.01, v => v.toFixed(2) + '×', '#advSliders', 'Rate at which surface puddles soak into paper fibers'],
+    ['edge', 'Edge darkening', 0, 2, 0.01, v => v.toFixed(2), '#advSliders', 'Capillary coffee-ring pull toward wash borders']
+  ].forEach(args => buildSlider(...args));
+
+  const ENV_PRESETS = {
+    studio: { temp: 21, humidity: 50, stability: 95, label: 'Indoor Studio · 21°C, 50% RH, stretched board' },
+    plein: { temp: 29, humidity: 32, stability: 38, label: 'Plein Air · warm dry breeze & light field easel' },
+    misty: { temp: 14, humidity: 82, moisture: 26, stability: 65, label: 'Coastal Mist · cool damp air & pre-wetted sheet' }
+  };
+
+  document.querySelectorAll('.env-presets button').forEach(btn => {
+    btn.onclick = () => {
+      const p = ENV_PRESETS[btn.dataset.env];
+      if (!p) return;
+      ['temp', 'humidity', 'stability'].forEach(k => { if (p[k] !== undefined) setParam(k, p[k]); });
+      if (p.moisture !== undefined) applyPaperMoisture(p.moisture, 'set');
+      if (!demo.active) $('#st').textContent = p.label;
+    };
+  });
+
+  $('#mistBtn').onclick = () => {
+    applyPaperMoisture(20, 'add');
+    if (!demo.active) $('#st').textContent = `Misted paper · overall moisture now ${Math.round(avgMoisturePct)}%`;
+  };
+
+  function wakeWetCells() {
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x;
+        if (sw[i] >= 0.015 || bw[i] >= 0.015) {
+          ax0 = Math.min(ax0, x); ax1 = Math.max(ax1, x);
+          ay0 = Math.min(ay0, y); ay1 = Math.max(ay1, y);
+        }
+      }
+    }
+  }
+
+  function setParam(k, val) {
+    S[k] = val;
+    const ref = sliderRefs[k];
+    if (ref) { ref.inp.value = val; ref.valEl.textContent = ref.fmt(val); }
+    if (k === 'tilt' || k === 'temp' || k === 'humidity') { updateHud(); wakeWetCells(); }
+    if (k === 'stability') {
+      recomputeTopography(0, 0, W - 1, H - 1);
+      mark(0, 0, W - 1, H - 1);
+      updateHud();
+      wakeWetCells();
+    }
+    if (k === 'moisture') applyPaperMoisture(val, 'set');
+  }
+
+  let dn = false, lx, ly, lp, carry = 0, sp = -1, trav = 0;
+
+  function stamp(x, y, r, p) {
+    const x0 = Math.max(5, (x - r) | 0), x1 = Math.min(W - 6, (x + r + 1) | 0);
+    const y0 = Math.max(5, (y - r) | 0), y1 = Math.min(H - 6, (y + r + 1) | 0);
+    if (x0 > x1 || y0 > y1) return;
+    const wa = S.water * (0.45 + 0.55 * p);
+    const ld = S.load * 0.55 * (0.3 + 0.7 * p) * Math.min(1, 0.45 + trav / (r * 4));
+    for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+      const i = yy * W + xx;
+      const d = Math.hypot(xx - x, yy - y) / r + 1.1 * (Hh[i] - 0.5);
+      if (d >= 1) continue;
+      let f = Math.min(1, (1 - d) * 6);
+      f = f * f * (3 - 2 * f);
+      if (cur === 'lift') {
+        const q = f * 0.25;
+        for (let k = 0; k < 4; k++) D[k][i] *= 1 - q;
+        for (let k = 0; k < 5; k++) P[k][i] *= 1 - q * 1.5;
+        if (sw[i] < 0.3) sw[i] += (0.3 - sw[i]) * f * 0.5;
+        if (f > 0.1) Wm[i] = 1;
+        continue;
+      }
+      const dampBoost = bw[i] * 0.65;
+      const ff = f * Math.min(1, Math.max(0, (Hh[i] + dampBoost + p * 1.5 - 0.8) * 5));
+      if (wa > sw[i]) sw[i] += (wa - sw[i]) * Math.min(1, ff * 0.7);
+      if (ff > 0.1) Wm[i] = 1;
+      if (cur === 'brush' && P[3][i] < 3) {
+        const m = ld * ff;
+        for (let k = 0; k < 3; k++) P[k][i] += ck[k] * m;
+        P[3][i] += cs * m;
+        P[4][i] += cg * m;
+      }
+    }
+    ax0 = Math.min(ax0, x0); ay0 = Math.min(ay0, y0);
+    ax1 = Math.max(ax1, x1); ay1 = Math.max(ay1, y1);
+    mark(x0, y0, x1, y1);
+  }
+
+  const rad = p => Math.max(1.5, S.size * (0.35 + 0.65 * p));
+
+  function seg(x, y, p) {
+    if (lx === undefined) {
+      trav = 0; stamp(x, y, rad(p), p); lx = x; ly = y; lp = p; return;
+    }
+    const dx = x - lx, dy = y - ly, L = Math.hypot(dx, dy), tb = trav;
+    let t = carry;
+    while (t <= L) {
+      const u = L > 0 ? t / L : 0;
+      const pp = lp + (p - lp) * u;
+      const r = rad(pp);
+      trav = tb + t;
+      stamp(lx + dx * u, ly + dy * u, r, pp);
+      t += Math.max(1, r * 0.2);
+    }
+    trav = tb + L; carry = t - L; lx = x; ly = y; lp = p;
+  }
+
+  const pr = q => (q.pointerType === 'pen' ? q.pressure : 0.65);
+
+  function hit(e) {
+    const r = cv.getBoundingClientRect();
+    const L = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const q of (L.length ? L : [e])) {
+      const p = pr(q);
+      sp = sp < 0 ? p : sp + (p - sp) * 0.5;
+      seg(((q.clientX - r.left) * W) / r.width, ((q.clientY - r.top) * H) / r.height, sp);
+    }
+  }
+
+  cv.addEventListener('pointerdown', e => {
+    if (demo.active) stopDemo('Manual painting resumed');
+    e.preventDefault();
+    cv.setPointerCapture(e.pointerId);
+    dn = true; lx = undefined; carry = 0; sp = -1;
+    cur = (e.buttons & 32) ? 'lift' : tool;
+    hit(e);
+  });
+
+  cv.addEventListener('pointermove', e => {
+    if (!demo.active) $('#st').textContent = `${e.pointerType} · pressure ${pr(e).toFixed(2)}`;
+    if (dn) hit(e);
+  });
+
+  ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, () => { dn = false; }));
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  const OF = [-1, 1, -W, W];
+  const SG = [-1, 1, -1, 1];
+  const Vc = [U, V];
+  const Ec = [EU, EV];
+  const pp0 = s => (s > 0.08 ? s - 0.08 : 0);
+
+  let hudSyncCounter = 0;
+
+  function step(dt) {
+    simTime += dt;
+    const { evapFactor, fluidity, unmounted } = getEnvFactors();
+
+    if (unmounted > 0.15) {
+      const swayDeg = unmounted * 0.55 * Math.sin(simTime * 2.1) + unmounted * 0.25 * Math.cos(simTime * 5.3);
+      const swayPx = unmounted * 1.8 * Math.sin(simTime * 1.7);
+      cv.style.transform = `translate(${swayPx.toFixed(2)}px, 0px) rotate(${swayDeg.toFixed(3)}deg)`;
+    } else if (cv.style.transform) {
+      cv.style.transform = '';
+    }
+
+    if (ax0 > ax1) {
+      if (avgMoisturePct > 0.1 && ++hudSyncCounter % 15 === 0) {
+        avgMoisturePct = 0;
+        S.moisture = 0;
+        if (sliderRefs.moisture) {
+          sliderRefs.moisture.inp.value = 0;
+          sliderRefs.moisture.valEl.textContent = '0%';
+        }
+        updateHud();
+      }
+      return;
+    }
+
+    const x0 = Math.max(1, ax0 - 4), x1 = Math.min(W - 2, ax1 + 4);
+    const y0 = Math.max(1, ay0 - 4), y1 = Math.min(H - 2, ay1 + 4);
+
+    if (unmounted > 0.02) {
+      recomputeTopography(x0, y0, x1, y1);
+    }
+
+    const ka = 0.0025 * S.absorb * activePaper.absorbMul * (0.85 + 0.15 * fluidity);
+    const evs = 0.0013 * S.dry * activePaper.dryMul * evapFactor;
+    const evb = 0.0006 * S.dry * activePaper.dryMul * evapFactor;
+    const wickX = activePaper.wickX * fluidity;
+    const wickY = activePaper.wickY * fluidity;
+    const granEff = S.gran * activePaper.granMul;
+
+    const grav = Math.sin((S.tilt * Math.PI) / 180);
+    const swayAccelX = unmounted * (0.0075 * Math.sin(simTime * 2.4) + 0.0045 * Math.cos(simTime * 6.7));
+    const swayAccelY = unmounted * (0.0055 * Math.cos(simTime * 3.1));
+
+    const maxV = 0.06 * fluidity;
+    const maxVDown = (0.06 + 0.085 * grav) * fluidity;
+
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * W + x;
+      Dt[i] = sw[i] < 0.02 ? 0 : 99;
+    }
+    for (let y = y0 + 1; y <= y1; y++) for (let x = x0 + 1; x <= x1 - 1; x++) {
+      const i = y * W + x;
+      if (Dt[i]) Dt[i] = Math.min(Dt[i], Dt[i - 1] + 1, Dt[i - W] + 1, Dt[i - W - 1] + 1.41, Dt[i - W + 1] + 1.41);
+    }
+    for (let y = y1 - 1; y >= y0; y--) for (let x = x1 - 1; x >= x0 + 1; x--) {
+      const i = y * W + x;
+      if (Dt[i]) Dt[i] = Math.min(Dt[i], Dt[i + 1] + 1, Dt[i + W] + 1, Dt[i + W + 1] + 1.41, Dt[i + W - 1] + 1.41);
+    }
+
+    const topoSlopeWeight = 0.1 + 0.24 * unmounted;
+    const edgeEnvBoost = Math.min(1.85, Math.max(0.45, Math.pow(evapFactor, 0.55)));
+
+    for (let y = y0 + 1; y <= y1 - 1; y++) for (let x = x0 + 1; x <= x1 - 1; x++) {
+      const i = y * W + x;
+      const s = sw[i];
+      if (s < 0.02) { U[i] = V[i] = EU[i] = EV[i] = 0; continue; }
+      const gx = (pp0(sw[i + 1]) + topoSlopeWeight * Hh[i + 1] - pp0(sw[i - 1]) - topoSlopeWeight * Hh[i - 1]) * 0.5;
+      const gy = (pp0(sw[i + W]) + topoSlopeWeight * Hh[i + W] - pp0(sw[i - W]) - topoSlopeWeight * Hh[i - W]) * 0.5;
+      const keep = Math.min(0.84, (0.7 - 0.65 / (1 + s * 8)) * (0.94 + 0.06 * fluidity));
+      const filmPull = Math.max(0, s - 0.05) * (1.25 - 0.65 * Hh[i]);
+      const gForceY = (0.036 * grav + swayAccelY) * filmPull * fluidity;
+      const gForceX = swayAccelX * filmPull * fluidity;
+
+      U[i] = Math.max(-maxV, Math.min(maxV, (U[i] - 0.25 * gx * fluidity + gForceX) * keep));
+      V[i] = Math.max(-maxV, Math.min(maxVDown, (V[i] - 0.25 * gy * fluidity + gForceY) * keep));
+
+      const m = Math.min(0.15, 0.09 * S.edge * S.dry * edgeEnvBoost * (1 + 4 / (1 + Math.min(30, Dt[i]))) * Math.min(1, s * 4));
+      EU[i] = -m * (Dt[i + 1] - Dt[i - 1]) * 0.5;
+      EV[i] = -m * (Dt[i + W] - Dt[i - W]) * 0.5;
+    }
+
+    for (let y = y0 + 1; y <= y1 - 1; y++) for (let x = x0 + 1; x <= x1 - 1; x++) {
+      const i = y * W + x;
+      for (let k = 0; k < 5; k++) T[k][i] = P[k][i];
+      Ts[i] = sw[i]; Tb[i] = bw[i];
+      if (sw[i] + bw[i] + sw[i-1] + sw[i+1] + sw[i-W] + sw[i+W] + bw[i-1] + bw[i+1] + bw[i-W] + bw[i+W] < 0.01) continue;
+      for (let j = 0; j < 4; j++) {
+        const n = i + OF[j];
+        const c = j >> 1;
+        const vf = 0.5 * SG[j] * (Vc[c][i] + Vc[c][n] + Ec[c][i] + Ec[c][n]);
+        if (vf !== 0) {
+          const r = vf > 0 ? i : n;
+          const dst = vf > 0 ? n : i;
+          const isDownward = (dst - r) === W;
+          const dampEase = Math.min(0.45, bw[dst] * 0.65);
+          const breakThreshold = (isDownward ? Math.max(0.28, 1.0 - 0.68 * grav) : 1.0) * (1 - dampEase);
+          const k0 = (Wm[dst] || sw[r] > breakThreshold) ? 1 : bw[dst] > 0.08 ? Math.min(0.75, 0.14 + bw[dst] * 0.85) : 0;
+          if (k0) {
+            const q = -vf * k0;
+            Ts[i] += q * sw[r];
+            for (let k = 0; k < 5; k++) T[k][i] += q * P[k][r];
+          }
+        }
+        const m = Math.min(sw[n], sw[i]) * 0.05 * fluidity;
+        if (m > 0) for (let k = 0; k < 5; k++) T[k][i] += m * (P[k][n] - P[k][i]);
+      }
+      let db = 0;
+      for (let j = 0; j < 4; j++) {
+        const n = i + OF[j];
+        const wRate = j < 2 ? wickX : wickY;
+        db += wRate * (0.8 + 1.2 * (Hh[i] + Hh[n]) * 0.5) * (bw[n] - bw[i]);
+      }
+      Tb[i] = bw[i] + db;
+    }
+
+    let n0 = W, n1 = -1, m0 = H, m1 = -1;
+    let activeBwSum = 0;
+    for (let y = y0 + 2; y <= y1 - 2; y++) for (let x = x0 + 2; x <= x1 - 2; x++) {
+      const i = y * W + x;
+      let s = Ts[i], b = Tb[i];
+      if (s < 0.004 && b < 0.004 && T[3][i] < 1e-5) { sw[i] = 0; bw[i] = 0; Wm[i] = 0; continue; }
+      let dr, rs = 0, a = 0;
+      if (s >= 0.004) {
+        a = Math.min(s, ka * (1.45 - 1.3 * Hh[i]) * (1 - Math.min(1, b)));
+        s -= a; b = Math.min(1, b + a);
+      }
+      const nb = Ts[i-1] + Ts[i+1] + Ts[i-W] + Ts[i+W] + 0.5 * (Tb[i-1] + Tb[i+1] + Tb[i-W] + Tb[i+W]);
+      const edge = Math.min(1, Math.max(0, 1 - nb / (4 * (s + 0.5 * b) + 0.001)));
+      s -= evs * (0.6 + 0.8 * Hh[i]) * (1 + 3 * edge);
+      b -= evb * (1 + edge);
+      if (b < 0.004) b = 0;
+      if (s < 0.004) { s = 0; dr = 1; Wm[i] = 0; }
+      else {
+        const gl = Math.min(1, T[4][i] / (T[3][i] + 1e-4));
+        const gF = Math.max(0, 1 + gl * granEff * 3.5 * (1 - 2 * Hh[i]));
+        const q = 1 - Math.min(1, s * 8);
+        dr = Math.min(0.95, (0.002 + 0.3 * q * q) * gF + 0.5 * Math.min(1, a / (s + a + 0.01)));
+        rs = 0.015 * Math.min(1, s * 3) * fluidity;
+      }
+      let rd3 = 0;
+      for (let k = 0; k < 4; k++) {
+        const p = T[k][i], d = D[k][i];
+        const dp = p * dr, rd = d * rs;
+        P[k][i] = p - dp + rd;
+        D[k][i] = d + dp - rd;
+        if (k === 3) rd3 = rd;
+      }
+      P[4][i] = T[4][i] * (1 - dr) + 0.5 * rd3;
+      sw[i] = s; bw[i] = b;
+      activeBwSum += b;
+      if (s > 0 || b > 0) {
+        if (x < n0) n0 = x; if (x > n1) n1 = x;
+        if (y < m0) m0 = y; if (y > m1) m1 = y;
+      }
+    }
+    ax0 = n0; ax1 = n1; ay0 = m0; ay1 = m1;
+    mark(x0, y0, x1, y1);
+
+    if (++hudSyncCounter % 10 === 0) {
+      avgMoisturePct = Math.min(100, (activeBwSum / N) * 100);
+      S.moisture = Math.min(85, Math.round(avgMoisturePct));
+      if (sliderRefs.moisture) {
+        sliderRefs.moisture.inp.value = S.moisture;
+        sliderRefs.moisture.valEl.textContent = sliderRefs.moisture.fmt(S.moisture);
+      }
+      updateHud();
+    }
+  }
+
+  const img = ctx.createImageData(W, H);
+  const px = img.data;
+  function km(K, Sc, Rg) {
+    const a = 1 + K / Sc;
+    const b = Math.sqrt(a * a - 1);
+    const t = b * Sc;
+    const c = t > 20 ? 1 : 1 / Math.tanh(t);
+    return (1 - Rg * (a - b * c)) / (a - Rg + b * c);
+  }
+  function render(x0, y0, x1, y1) {
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0);
+    x1 = Math.min(W - 1, x1); y1 = Math.min(H - 1, y1);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * W + x, o = i * 4;
+      const Sc = P[3][i] + D[3][i];
+      const s = Sh[i] * (1 - 0.13 * Math.min(1, sw[i] + 0.55 * bw[i]));
+      const has = Sc > 1e-4;
+      for (let k = 0; k < 3; k++) {
+        const K = P[k][i] + D[k][i];
+        px[o + k] = 255 * s * (has && K > 1e-5 ? km(K, Sc, PC[k]) : PC[k]);
+      }
+      px[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  }
+
+  const reset = () => {
+    ax0 = W; ay0 = H; ax1 = -1; ay1 = -1;
+    avgMoisturePct = 0;
+    S.moisture = 0;
+    if (sliderRefs.moisture) {
+      sliderRefs.moisture.inp.value = 0;
+      sliderRefs.moisture.valEl.textContent = '0%';
+    }
+    recomputeTopography(0, 0, W - 1, H - 1);
+    updateHud();
+    mark(0, 0, W - 1, H - 1);
+  };
+
+  function dryNow() {
+    for (let i = 0; i < N; i++) {
+      for (let k = 0; k < 4; k++) D[k][i] += P[k][i];
+      for (let k = 0; k < 5; k++) P[k][i] = 0;
+      sw[i] = bw[i] = U[i] = V[i] = 0;
+    }
+    Wm.fill(0);
+    reset();
+  }
+
+  function clearPaper() {
+    [sw, bw, U, V, ...P, ...D, Wm].forEach(a => a.fill(0));
+    reset();
+  }
+  $('#dry').onclick = dryNow;
+  $('#clr').onclick = () => { if (demo.active) stopDemo('Demo stopped'); clearPaper(); };
+
+  const ghost = $('#ghostBrush');
+  const demoBar = $('#demoBar');
+  const demoCap = $('#demoCaption');
+  const demoBtn = $('#demoBtn');
+  const demo = { active: false, queue: [], idx: 0, cmd: null, t: 0, color: '#2a3a9a' };
+
+  function sampleCurve(pts, stepsPerSeg = 18) {
+    if (pts.length === 1) return [{ x: pts[0][0] * W, y: pts[0][1] * H, p: pts[0][2] ?? 0.65 }];
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const steps = i === pts.length - 2 ? stepsPerSeg : stepsPerSeg - 1;
+      for (let s = 0; s <= steps; s++) {
+        const u = s / stepsPerSeg, u2 = u * u, u3 = u2 * u;
+        const nx = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * u + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * u2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * u3);
+        const ny = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * u + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * u2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * u3);
+        const pr0 = p1[2] ?? 0.65, pr1 = p2[2] ?? 0.65;
+        const np = pr0 + (pr1 - pr0) * (u * u * (3 - 2 * u));
+        out.push({ x: Math.max(6, Math.min(W - 7, nx * W)), y: Math.max(6, Math.min(H - 7, ny * H)), p: np });
+      }
+    }
+    return out;
+  }
+
+  function updateGhost(x, y, p, visible = true) {
+    if (!visible || !demo.active) { ghost.style.display = 'none'; return; }
+    const r = rad(p);
+    const scaleX = cv.clientWidth / W, scaleY = cv.clientHeight / H;
+    const dia = Math.max(8, r * 2 * Math.min(scaleX, scaleY));
+    ghost.style.display = 'block';
+    ghost.style.left = (x * scaleX) + 'px';
+    ghost.style.top = (y * scaleY) + 'px';
+    ghost.style.width = dia + 'px';
+    ghost.style.height = dia + 'px';
+    ghost.style.backgroundColor = cur === 'water' ? 'rgba(180,225,255,0.35)' : cur === 'lift' ? 'rgba(255,255,255,0.45)' : demo.color + '55';
+  }
+
+  function buildGreatWaveScript() {
+    const cmds = [];
+    const caption = text => cmds.push({ type: 'caption', text });
+    const cfg = obj => cmds.push({ type: 'cfg', ...obj });
+    const wait = sec => cmds.push({ type: 'wait', dur: sec });
+    const dry = () => cmds.push({ type: 'dry' });
+    const stroke = (pts, speed = 135) => cmds.push({ type: 'stroke', pts: sampleCurve(pts, 22), speed });
+    caption('1/6 · Preparing Cold Press paper (21°C, 55% RH) & tilting board to 28°');
+    cmds.push({ type: 'paper', key: 'cold' });
+    cfg({ temp: 21, humidity: 55, stability: 90, tilt: 28, size: 44, water: 0.86, load: 0.55, gran: 0.9, dry: 1.05, absorb: 1.0, edge: 0.75, tool: 'brush', pigment: 'Yellow Ochre' });
+    for (let row = 0; row < 4; row++) {
+      const y = 0.07 + row * 0.075;
+      stroke([[0.05, y, 0.72], [0.35, y + 0.01, 0.8], [0.68, y - 0.005, 0.78], [0.95, y + 0.01, 0.7]], 190);
+    }
+    cfg({ size: 38, water: 0.82, load: 0.42, pigment: 'Payne’s Gray' });
+    stroke([[0.04, 0.08, 0.68], [0.28, 0.10, 0.75], [0.52, 0.08, 0.62]], 185);
+    stroke([[0.64, 0.16, 0.62], [0.88, 0.19, 0.72], [0.96, 0.21, 0.65]], 185);
+    wait(0.85);
+    caption('2/6 · Setting board to 8° & laying distant Mount Fuji');
+    dry();
+    cfg({ tilt: 8, size: 20, water: 0.72, load: 0.85, gran: 1.15, edge: 0.9, pigment: 'Ultramarine' });
+    stroke([[0.57, 0.66, 0.65], [0.63, 0.62, 0.72], [0.685, 0.575, 0.58]], 120);
+    stroke([[0.745, 0.575, 0.58], [0.80, 0.62, 0.75], [0.87, 0.66, 0.68]], 120);
+    stroke([[0.60, 0.66, 0.75], [0.71, 0.64, 0.78], [0.84, 0.66, 0.72]], 130);
+    cfg({ size: 13, water: 0.55, load: 0.95, pigment: 'Phthalo Blue' });
+    stroke([[0.64, 0.645, 0.62], [0.70, 0.61, 0.68], [0.72, 0.65, 0.6]], 115);
+    wait(0.65);
+    caption('3/6 · Sweeping Prussian & Ultramarine deep ocean troughs');
+    dry();
+    cfg({ tilt: 14, size: 36, water: 0.88, load: 1.25, gran: 1.2, edge: 0.95, pigment: 'Phthalo Blue' });
+    stroke([[0.04, 0.82, 0.85], [0.12, 0.62, 0.92], [0.22, 0.38, 0.95], [0.35, 0.23, 0.92], [0.48, 0.21, 0.85], [0.55, 0.28, 0.72]], 155);
+    stroke([[0.05, 0.90, 0.9], [0.18, 0.70, 0.95], [0.30, 0.45, 0.92], [0.42, 0.32, 0.88], [0.51, 0.33, 0.75]], 160);
+    stroke([[0.04, 0.93, 0.88], [0.20, 0.80, 0.9], [0.36, 0.76, 0.88], [0.52, 0.83, 0.9], [0.74, 0.89, 0.88], [0.95, 0.84, 0.82]], 165);
+    cfg({ size: 28, water: 0.84, load: 1.35, gran: 1.45, pigment: 'Ultramarine' });
+    stroke([[0.08, 0.76, 0.85], [0.20, 0.52, 0.92], [0.33, 0.31, 0.9], [0.46, 0.26, 0.8]], 150);
+    stroke([[0.12, 0.88, 0.85], [0.28, 0.82, 0.88], [0.46, 0.86, 0.85], [0.68, 0.92, 0.82]], 150);
+    cfg({ tool: 'water', size: 22, water: 0.95 });
+    stroke([[0.25, 0.42, 0.8], [0.34, 0.34, 0.85], [0.42, 0.35, 0.75]], 130);
+    wait(1.0);
+    caption('4/6 · Dark indigo wave striations & turbulent under-curls');
+    dry();
+    cfg({ tilt: 4, tool: 'brush', size: 11, water: 0.52, load: 1.55, gran: 0.8, edge: 0.7, pigment: 'Phthalo Blue' });
+    const ribs = [
+      [[0.06, 0.74, 0.65], [0.16, 0.52, 0.78], [0.28, 0.31, 0.82], [0.41, 0.22, 0.75], [0.51, 0.24, 0.55]],
+      [[0.08, 0.81, 0.7], [0.20, 0.58, 0.82], [0.32, 0.38, 0.8], [0.44, 0.30, 0.7]],
+      [[0.12, 0.87, 0.72], [0.24, 0.66, 0.8], [0.36, 0.47, 0.76], [0.47, 0.40, 0.62]],
+      [[0.07, 0.94, 0.75], [0.22, 0.82, 0.82], [0.37, 0.79, 0.78], [0.52, 0.85, 0.74]],
+      [[0.48, 0.93, 0.72], [0.66, 0.87, 0.78], [0.83, 0.81, 0.75], [0.95, 0.76, 0.65]]
+    ];
+    ribs.forEach(r => stroke(r, 140));
+    cfg({ size: 9, water: 0.46, load: 1.45, pigment: 'Payne’s Gray' });
+    stroke([[0.26, 0.28, 0.72], [0.38, 0.21, 0.8], [0.50, 0.23, 0.72], [0.56, 0.30, 0.6]], 130);
+    stroke([[0.18, 0.77, 0.7], [0.33, 0.74, 0.76], [0.47, 0.80, 0.7]], 130);
+    wait(0.6);
+    caption('5/6 · Wooden fishing boats (oshiokuri-bune) riding the swell');
+    dry();
+    cfg({ tilt: 0, size: 6.5, water: 0.38, load: 1.45, gran: 0.3, edge: 0.5, pigment: 'Yellow Ochre' });
+    stroke([[0.15, 0.64, 0.75], [0.24, 0.68, 0.82], [0.34, 0.69, 0.72]], 105);
+    stroke([[0.46, 0.81, 0.75], [0.57, 0.84, 0.82], [0.68, 0.83, 0.72]], 105);
+    cfg({ size: 5, water: 0.35, load: 1.3, pigment: 'Burnt Umber' });
+    stroke([[0.17, 0.655, 0.68], [0.26, 0.69, 0.72]], 100);
+    stroke([[0.48, 0.825, 0.68], [0.59, 0.85, 0.72]], 100);
+    caption('6/6 · Lifting sparkling foam claws & crest spray with dry lift brush');
+    cfg({ tool: 'lift', size: 14, water: 0.25 });
+    const claws = [
+      [[0.44, 0.18, 0.85], [0.53, 0.17, 0.9], [0.60, 0.21, 0.82], [0.63, 0.27, 0.7]],
+      [[0.48, 0.22, 0.85], [0.56, 0.24, 0.88], [0.61, 0.30, 0.78]],
+      [[0.43, 0.26, 0.8], [0.51, 0.30, 0.85], [0.56, 0.36, 0.75]],
+      [[0.35, 0.20, 0.82], [0.42, 0.16, 0.85], [0.48, 0.16, 0.78]],
+      [[0.26, 0.73, 0.85], [0.35, 0.71, 0.9], [0.43, 0.74, 0.82]],
+      [[0.76, 0.77, 0.8], [0.84, 0.74, 0.85], [0.92, 0.73, 0.78]]
+    ];
+    claws.forEach(c => stroke(c, 125));
+    cfg({ tool: 'lift', size: 6.5 });
+    [[0.59, 0.15, 0.85], [0.64, 0.18, 0.8], [0.66, 0.24, 0.85], [0.63, 0.33, 0.75], [0.54, 0.13, 0.8], [0.46, 0.70, 0.8], [0.49, 0.74, 0.75]].forEach(pt => stroke([pt], 90));
+    wait(0.8); dry();
+    caption('Demo complete · Hokusai’s Great Wave ready for your own brushwork');
+    return cmds;
+  }
+
+  function buildSunriseScript() {
+    const cmds = [];
+    const caption = text => cmds.push({ type: 'caption', text });
+    const cfg = obj => cmds.push({ type: 'cfg', ...obj });
+    const wait = sec => cmds.push({ type: 'wait', dur: sec });
+    const dry = () => cmds.push({ type: 'dry' });
+    const stroke = (pts, speed = 140) => cmds.push({ type: 'stroke', pts: sampleCurve(pts, 20), speed });
+    caption('1/5 · Plein-air harbor setup: Rough paper, 16°C, 76% RH & misted sheet');
+    cmds.push({ type: 'paper', key: 'rough' });
+    cfg({ temp: 16, humidity: 76, stability: 65, moisture: 18, tilt: 22, size: 46, water: 0.88, load: 0.65, gran: 1.2, dry: 1.0, absorb: 1.05, edge: 0.65, tool: 'brush', pigment: 'Cobalt Blue' });
+    for (let row = 0; row < 4; row++) {
+      const y = 0.07 + row * 0.095;
+      stroke([[0.05, y, 0.7], [0.38, y + 0.01, 0.76], [0.72, y - 0.01, 0.75], [0.95, y + 0.01, 0.68]], 195);
+    }
+    cfg({ size: 38, water: 0.85, load: 0.75, pigment: 'Yellow Ochre' });
+    stroke([[0.42, 0.24, 0.72], [0.62, 0.28, 0.82], [0.84, 0.26, 0.74]], 175);
+    stroke([[0.46, 0.36, 0.75], [0.64, 0.38, 0.85], [0.82, 0.36, 0.75]], 175);
+    cfg({ size: 44, water: 0.86, load: 0.72, pigment: 'Viridian' });
+    for (let row = 0; row < 4; row++) {
+      const y = 0.52 + row * 0.11;
+      stroke([[0.05, y, 0.74], [0.50, y + 0.01, 0.78], [0.95, y, 0.72]], 190);
+    }
+    wait(0.95);
+    caption('2/5 · Painting the glowing Cadmium Red-Orange sun & sky reflections');
+    dry();
+    cfg({ tilt: 6, size: 22, water: 0.65, load: 1.35, gran: 0.2, edge: 0.85, pigment: 'Cadmium Red' });
+    stroke([[0.64, 0.34, 0.92], [0.645, 0.342, 0.95]], 90);
+    cfg({ size: 18, water: 0.6, load: 0.9, pigment: 'Cadmium Yellow' });
+    stroke([[0.635, 0.335, 0.75], [0.645, 0.345, 0.78]], 90);
+    cfg({ size: 20, water: 0.72, load: 1.05, pigment: 'Cadmium Red' });
+    const reflY = [0.50, 0.55, 0.60, 0.66, 0.73, 0.81, 0.89];
+    reflY.forEach((y, idx) => {
+      const spread = 0.04 + idx * 0.012;
+      stroke([[0.64 - spread, y, 0.72], [0.64, y + 0.005, 0.84], [0.64 + spread, y, 0.7]], 135);
+    });
+    cfg({ size: 16, water: 0.68, load: 0.95, pigment: 'Cadmium Yellow' });
+    [0.52, 0.58, 0.64, 0.71, 0.79].forEach((y, idx) => {
+      const spread = 0.035 + idx * 0.01;
+      stroke([[0.64 - spread, y, 0.68], [0.65 + spread, y, 0.68]], 135);
+    });
+    wait(0.75);
+    caption('3/5 · Misty Le Havre harbor cranes, masts & distant silhouettes');
+    dry();
+    cfg({ tilt: 3, size: 15, water: 0.68, load: 0.85, gran: 1.1, edge: 0.6, pigment: 'Payne’s Gray' });
+    stroke([[0.04, 0.45, 0.65], [0.24, 0.43, 0.72], [0.45, 0.45, 0.65], [0.62, 0.46, 0.55], [0.82, 0.44, 0.68], [0.96, 0.45, 0.62]], 145);
+    cfg({ size: 6, water: 0.55, load: 0.8 });
+    [[0.16, 0.44, 0.26], [0.21, 0.44, 0.23], [0.29, 0.45, 0.29], [0.77, 0.44, 0.25], [0.83, 0.44, 0.28]].forEach(([x, y0, y1]) => {
+      stroke([[x, y0, 0.65], [x + 0.004, y1, 0.52]], 115);
+    });
+    wait(0.55);
+    caption('4/5 · Dark rowing boats & broken impressionist water ripples');
+    dry();
+    cfg({ tilt: 0, size: 13, water: 0.48, load: 1.65, gran: 0.7, edge: 0.6, pigment: 'Payne’s Gray' });
+    stroke([[0.34, 0.70, 0.85], [0.41, 0.72, 0.92], [0.49, 0.70, 0.82]], 110);
+    cfg({ size: 6.5, water: 0.42, load: 1.6 });
+    stroke([[0.41, 0.70, 0.82], [0.405, 0.63, 0.85], [0.41, 0.60, 0.72]], 95);
+    cfg({ size: 9, water: 0.5, load: 1.25 });
+    stroke([[0.22, 0.60, 0.75], [0.28, 0.61, 0.8], [0.33, 0.60, 0.7]], 110);
+    cfg({ size: 11, water: 0.5, load: 1.25, pigment: 'Viridian' });
+    [[[0.06, 0.58, 0.68], [0.22, 0.58, 0.72]], [[0.08, 0.67, 0.74], [0.30, 0.67, 0.78]], [[0.12, 0.77, 0.78], [0.46, 0.77, 0.82]], [[0.08, 0.87, 0.82], [0.52, 0.87, 0.84]], [[0.74, 0.64, 0.72], [0.94, 0.64, 0.75]], [[0.76, 0.76, 0.76], [0.95, 0.76, 0.78]], [[0.72, 0.88, 0.8], [0.95, 0.88, 0.82]]].forEach(r => stroke(r, 145));
+    caption('5/5 · Lifting crisp highlights on water crests & sun glare');
+    cfg({ tool: 'lift', size: 9, water: 0.2 });
+    [[[0.59, 0.53, 0.85], [0.69, 0.53, 0.85]], [[0.57, 0.61, 0.85], [0.71, 0.61, 0.85]], [[0.55, 0.72, 0.82], [0.73, 0.72, 0.82]], [[0.36, 0.73, 0.75], [0.47, 0.73, 0.75]]].forEach(r => stroke(r, 130));
+    wait(0.8); dry();
+    caption('Demo complete · Monet’s Impression, Sunrise ready for your edits');
+    return cmds;
+  }
+
+  function startDemo() {
+    if (demo.active) { stopDemo('Demo stopped'); return; }
+    clearPaper();
+    const choice = $('#demoPick').value;
+    demo.queue = choice === 'sunrise' ? buildSunriseScript() : buildGreatWaveScript();
+    demo.idx = 0; demo.cmd = null; demo.t = 0; demo.active = true; dn = false;
+    demoBar.classList.add('show');
+    demoBtn.textContent = '■ Stop Demo';
+    demoBtn.classList.add('demoActive');
+  }
+
+  function stopDemo(reason = 'Demo finished') {
+    demo.active = false; demo.cmd = null; lx = undefined;
+    updateGhost(0, 0, 0, false);
+    demoBtn.textContent = '▶ Start Demo';
+    demoBtn.classList.remove('demoActive');
+    $('#st').textContent = reason;
+    setTimeout(() => { if (!demo.active) demoBar.classList.remove('show'); }, 2400);
+  }
+
+  $('#demoBtn').onclick = startDemo;
+  $('#demoStopHud').onclick = () => stopDemo('Demo stopped');
+
+  function tickDemo(dt) {
+    if (!demo.active) return;
+    let budget = dt;
+    while (budget > 0 && demo.active) {
+      if (!demo.cmd) {
+        if (demo.idx >= demo.queue.length) { stopDemo('Demo painting complete'); return; }
+        demo.cmd = demo.queue[demo.idx++]; demo.t = 0;
+        const c = demo.cmd;
+        if (c.type === 'caption') { demoCap.textContent = c.text; $('#st').textContent = c.text; demo.cmd = null; continue; }
+        if (c.type === 'paper') { applyPaper(c.key, true); demo.cmd = null; continue; }
+        if (c.type === 'dry') { dryNow(); demo.cmd = null; continue; }
+        if (c.type === 'cfg') {
+          if (c.pigment) demo.color = selectPigment(c.pigment);
+          if (c.tool) { setTool(c.tool); cur = c.tool; } else cur = tool;
+          ['tilt', 'size', 'water', 'load', 'gran', 'dry', 'absorb', 'edge', 'temp', 'humidity', 'stability', 'moisture'].forEach(k => {
+            if (c[k] !== undefined) setParam(k, c[k]);
+          });
+          demo.cmd = null; continue;
+        }
+        if (c.type === 'stroke') {
+          lx = undefined; carry = 0; trav = 0; cur = tool; c.ptIdx = 0; c.segProgress = 0;
+          if (c.pts.length > 0) { const p0 = c.pts[0]; seg(p0.x, p0.y, p0.p); updateGhost(p0.x, p0.y, p0.p, true); }
+        }
+      }
+      const c = demo.cmd;
+      if (c.type === 'wait') {
+        updateGhost(0, 0, 0, false);
+        const rem = c.dur - demo.t;
+        if (budget >= rem) { budget -= rem; demo.cmd = null; } else { demo.t += budget; budget = 0; }
+      } else if (c.type === 'stroke') {
+        if (c.pts.length <= 1) { updateGhost(0, 0, 0, false); demo.cmd = null; continue; }
+        let distBudget = c.speed * budget; budget = 0;
+        while (distBudget > 0 && c.ptIdx < c.pts.length - 1) {
+          const a = c.pts[c.ptIdx], b = c.pts[c.ptIdx + 1];
+          const segLen = Math.max(0.001, Math.hypot(b.x - a.x, b.y - a.y));
+          const remDist = segLen * (1 - c.segProgress);
+          if (distBudget >= remDist) {
+            distBudget -= remDist; c.ptIdx++; c.segProgress = 0;
+            seg(b.x, b.y, b.p); updateGhost(b.x, b.y, b.p, true);
+          } else {
+            c.segProgress += distBudget / segLen; distBudget = 0;
+            const u = c.segProgress;
+            const nx = a.x + (b.x - a.x) * u, ny = a.y + (b.y - a.y) * u, np = a.p + (b.p - a.p) * u;
+            seg(nx, ny, np); updateGhost(nx, ny, np, true);
+          }
+        }
+        if (c.ptIdx >= c.pts.length - 1) { lx = undefined; demo.cmd = null; }
+      }
+    }
+  }
+
+  applyPaper('cold', false);
+  let last = 0;
+  function loop(t) {
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
+    if (demo.active) tickDemo(dt);
+    if (t - last >= 33) {
+      const stepDt = last ? Math.min(0.1, (t - last) / 1000) : 0.033;
+      last = t;
+      step(stepDt);
+    }
+    if (dx1 >= dx0) {
+      const a = dx0, b = dy0, c = dx1, d = dy1;
+      dx0 = W; dy0 = H; dx1 = -1; dy1 = -1;
+      render(a, b, c, d);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
