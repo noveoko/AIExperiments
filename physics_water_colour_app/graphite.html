@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graphite — Sketch Pad</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#deddd9;
+  --panel:#f3f2ef;
+  --ink:#343431;
+  --muted:#92918b;
+  --line:#d5d3cd;
+}
+body{
+  margin:0;
+  overflow:hidden;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  user-select:none;
+}
+.app{height:100dvh;display:flex;flex-direction:column}
+header{
+  height:58px;flex-shrink:0;
+  display:flex;align-items:center;
+  justify-content:space-between;
+  padding:0 24px;
+  background:var(--panel);
+  border-bottom:1px solid var(--line);
+  z-index:3;
+}
+.brand{font-family:Georgia,serif;font-size:19px;letter-spacing:1.5px}
+.brand small{font-family:inherit;color:var(--muted);font-size:10px;letter-spacing:2px;margin-left:9px}
+.header-right{display:flex;gap:15px;align-items:center}
+button{
+  border:0;background:transparent;color:var(--ink);
+  font:inherit;cursor:pointer;
+}
+button:hover{opacity:.65}
+.save{
+  border:1px solid var(--line);padding:8px 14px;
+  border-radius:4px;font-size:11px;letter-spacing:1px;
+}
+.workspace{
+  flex:1;position:relative;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 40%,#e6e5e1,#d9d8d3);
+  touch-action:none;
+}
+#paper{
+  position:absolute;
+  width:100%;height:100%;
+  cursor:crosshair;
+  touch-action:none;
+}
+.toolbar{
+  position:absolute;z-index:2;
+  left:50%;bottom:25px;transform:translateX(-50%);
+  display:flex;align-items:center;gap:6px;
+  padding:10px 13px;
+  border:1px solid #d5d3cd;
+  background:rgba(246,245,241,.94);
+  backdrop-filter:blur(15px);
+  border-radius:8px;
+  box-shadow:0 5px 25px #0000000c;
+}
+.tool{
+  width:37px;height:37px;border-radius:5px;
+  display:grid;place-items:center;
+  font-size:17px;color:#77766f;
+}
+.tool.active{background:#deddd7;color:#292925}
+.sep{width:1px;height:27px;background:var(--line);margin:0 6px}
+.settings{
+  display:flex;align-items:center;gap:8px;padding:0 8px;
+}
+.settings label{font-size:9px;color:var(--muted);letter-spacing:1px}
+input[type=range]{width:75px;accent-color:#575650;cursor:pointer}
+.value{font-size:10px;width:25px;color:#777}
+.status{
+  position:absolute;bottom:32px;left:25px;
+  color:#92918b;font-size:10px;letter-spacing:1px;
+}
+.hint{
+  position:absolute;top:24px;left:50%;transform:translateX(-50%);
+  color:#a09f98;font-size:10px;letter-spacing:2px;
+  pointer-events:none;white-space:nowrap;
+}
+@media(max-width:600px){
+ header{padding:0 14px}
+ .brand small{display:none}
+ .toolbar{bottom:15px;gap:2px;padding:7px}
+ .tool{width:32px;height:34px}
+ input[type=range]{width:48px}
+ .settings{gap:4px;padding:0 3px}
+ .status{bottom:85px}
+ .hint{top:15px;font-size:8px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">Graphite <small>STUDY No. 01</small></div>
+  <div class="header-right">
+    <button id="undo" title="Undo">↶</button>
+    <button id="redo" title="Redo">↷</button>
+    <button class="save" id="export">EXPORT ↗</button>
+  </div>
+</header>
+
+<main class="workspace" id="workspace">
+  <canvas id="paper"></canvas>
+  <div class="hint">A QUIET SPACE TO DRAW</div>
+  <div class="status" id="status">PENCIL · READY</div>
+
+  <div class="toolbar">
+    <button class="tool active" data-tool="pencil" title="Graphite pencil">✎</button>
+    <button class="tool" data-tool="soft" title="Soft graphite">◒</button>
+    <button class="tool" data-tool="eraser" title="Eraser">⌫</button>
+    <div class="sep"></div>
+    <div class="settings">
+      <label>SIZE</label>
+      <input id="size" type="range" min="1" max="35" value="7">
+      <span class="value" id="sizeVal">7</span>
+    </div>
+    <div class="settings">
+      <label>VALUE</label>
+      <input id="dark" type="range" min="10" max="100" value="65">
+      <span class="value" id="darkVal">65</span>
+    </div>
+    <div class="sep"></div>
+    <button class="tool" id="clear" title="Clear canvas">⌧</button>
+  </div>
+</main>
+</div>
+
+<script>
+const canvas=document.getElementById('paper');
+const ctx=canvas.getContext('2d',{willReadFrequently:false});
+const workspace=document.getElementById('workspace');
+
+let W,H,dpr;
+let drawing=false;
+let tool='pencil';
+let size=7,dark=65;
+let current=[];
+let history=[],future=[];
+let last=null;
+let zoom=1, panX=0,panY=0;
+
+function resize(){
+  const old=document.createElement('canvas');
+  old.width=canvas.width;old.height=canvas.height;
+  old.getContext('2d').drawImage(canvas,0,0);
+  W=workspace.clientWidth;H=workspace.clientHeight;
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  canvas.style.width=W+'px';canvas.style.height=H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  if(old.width)ctx.drawImage(old,0,0,old.width,old.height,0,0,W,H);
+}
+window.addEventListener('resize',resize);
+resize();
+
+function snapshot(){
+ history.push(canvas.toDataURL());
+ if(history.length>35)history.shift();
+ future=[];
+}
+function restore(url){
+ const img=new Image();
+ img.onload=()=>{
+   ctx.clearRect(0,0,W,H);
+   ctx.drawImage(img,0,0,W,H);
+ };
+ img.src=url;
+}
+function undo(){
+ if(!history.length)return;
+ future.push(canvas.toDataURL());
+ restore(history.pop());
+}
+function redo(){
+ if(!future.length)return;
+ history.push(canvas.toDataURL());
+ restore(future.pop());
+}
+document.getElementById('undo').onclick=undo;
+document.getElementById('redo').onclick=redo;
+
+function position(e){
+ const r=canvas.getBoundingClientRect();
+ return {x:e.clientX-r.left,y:e.clientY-r.top};
+}
+function smooth(a,b,t){
+ return a+(b-a)*t;
+}
+
+// Velocity-sensitive graphite physics.
+function drawSegment(a,b){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ const dist=Math.hypot(dx,dy);
+ const steps=Math.max(1,Math.ceil(dist/1.5));
+ const velocity=Math.hypot(dx,dy);
+ const pressure=b.pressure||.5;
+ const speed=Math.min(1,velocity/18);
+
+ for(let i=0;i<steps;i++){
+   const t=i/steps;
+   const x=smooth(a.x,b.x,t);
+   const y=smooth(a.y,b.y,t);
+
+   // Slow movement creates broader, darker graphite.
+   const width=size*(.35+pressure*.85)*(1-speed*.45);
+   const radius=width/2;
+
+   if(tool==='eraser'){
+     ctx.globalCompositeOperation='destination-out';
+     ctx.globalAlpha=1;
+     ctx.fillStyle='#000';
+     ctx.beginPath();
+     ctx.arc(x,y,size*1.5,0,Math.PI*2);
+     ctx.fill();
+     continue;
+   }
+
+   ctx.globalCompositeOperation='source-over';
+
+   const base=dark/100;
+   const soft=tool==='soft';
+   const alpha=(soft?.035:.09)+(base*.075);
+
+   // Multiple graphite layers build up naturally.
+   ctx.globalAlpha=alpha;
+   ctx.fillStyle='#292824';
+   ctx.beginPath();
+   ctx.arc(x,y,radius*(soft?1.8:1),0,Math.PI*2);
+   ctx.fill();
+
+   // Fine graphite grain.
+   const grainCount=Math.min(9,Math.ceil(width*.6));
+   for(let j=0;j<grainCount;j++){
+     const angle=Math.random()*Math.PI*2;
+     const offset=Math.random()*radius;
+     const gx=x+Math.cos(angle)*offset;
+     const gy=y+Math.sin(angle)*offset;
+     const dot=Math.random()*.9+.2;
+     ctx.globalAlpha=(.025+base*.055)*Math.random();
+     ctx.fillStyle=Math.random()>.5?'#151513':'#77756e';
+     ctx.beginPath();
+     ctx.arc(gx,gy,dot,0,Math.PI*2);
+     ctx.fill();
+   }
+ }
+ ctx.globalAlpha=1;
+ ctx.globalCompositeOperation='source-over';
+}
+
+// =====================================
+// GRAPHITE AUDIO ENGINE
+// Procedural paper friction using Web Audio
+// =====================================
+
+let audioCtx = null;
+let noiseSource = null;
+let soundFilter = null;
+let soundGain = null;
+let soundEnabled = true;
+
+function initAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return;
+  }
+
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  const bufferSize = audioCtx.sampleRate * 2;
+  const buffer = audioCtx.createBuffer(
+    1, bufferSize, audioCtx.sampleRate
+  );
+
+  const data = buffer.getChannelData(0);
+
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  noiseSource = audioCtx.createBufferSource();
+  noiseSource.buffer = buffer;
+  noiseSource.loop = true;
+
+  soundFilter = audioCtx.createBiquadFilter();
+  soundFilter.type = 'bandpass';
+  soundFilter.frequency.value = 1800;
+  soundFilter.Q.value = 0.7;
+
+  soundGain = audioCtx.createGain();
+  soundGain.gain.value = 0;
+
+  noiseSource.connect(soundFilter);
+  soundFilter.connect(soundGain);
+  soundGain.connect(audioCtx.destination);
+
+  noiseSource.start();
+}
+
+function updateSound(e, current, previous) {
+  if (!soundEnabled || !audioCtx) return;
+
+  const velocity = Math.hypot(
+    current.x - previous.x,
+    current.y - previous.y
+  );
+
+  const pressure = current.pressure || 0.5;
+  const speed = Math.min(1, velocity / 15);
+
+  let volume = 0.018;
+  let frequency = 1900;
+
+  if (tool === 'soft') {
+    volume = 0.010;
+    frequency = 850;
+  }
+
+  if (tool === 'eraser') {
+    volume = 0.024;
+    frequency = 500;
+  }
+
+  volume *= (0.4 + pressure * 0.9);
+  volume *= (0.45 + speed * 0.75);
+
+  soundFilter.frequency.setTargetAtTime(
+    frequency + speed * 1200,
+    audioCtx.currentTime,
+    0.025
+  );
+
+  soundGain.gain.setTargetAtTime(
+    volume,
+    audioCtx.currentTime,
+    0.035
+  );
+}
+
+function stopSound() {
+  if (!audioCtx || !soundGain) return;
+
+  soundGain.gain.setTargetAtTime(
+    0,
+    audioCtx.currentTime,
+    0.045
+  );
+}
+
+function start(e){
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ snapshot();
+ drawing=true;
+ initAudio();
+ canvas.setPointerCapture(e.pointerId);
+ const p=position(e);
+ last={...p,pressure:e.pressure||.5};
+ current=[last];
+ if(tool==='pencil'||tool==='soft'){
+   drawSegment(last,{...last,pressure:last.pressure});
+ }
+ document.getElementById('status').textContent=
+ tool.toUpperCase()+' · DRAWING';
+}
+function move(e){
+ if(!drawing)return;
+ const p=position(e);
+ const next={
+   x:smooth(last.x,p.x,.72),
+   y:smooth(last.y,p.y,.72),
+   pressure:e.pressure||.5
+ };
+ drawSegment(last,next);
+ updateSound(e, next, last);
+ last=next;
+ current.push(next);
+}
+function end(){
+ if(!drawing)return;
+ drawing=false;
+ last=null;
+ stopSound();
+ document.getElementById('status').textContent=
+ tool.toUpperCase()+' · READY';
+}
+canvas.addEventListener('pointerdown',start);
+canvas.addEventListener('pointermove',move);
+canvas.addEventListener('pointerup',end);
+canvas.addEventListener('pointercancel',end);
+canvas.addEventListener('lostpointercapture',end);
+
+document.querySelectorAll('[data-tool]').forEach(btn=>{
+ btn.onclick=()=>{
+   tool=btn.dataset.tool;
+   document.querySelectorAll('[data-tool]').forEach(b=>b.classList.remove('active'));
+   btn.classList.add('active');
+   document.getElementById('status').textContent=tool.toUpperCase()+' · READY';
+ };
+});
+
+document.getElementById('size').oninput=e=>{
+ size=+e.target.value;
+ document.getElementById('sizeVal').textContent=size;
+};
+document.getElementById('dark').oninput=e=>{
+ dark=+e.target.value;
+ document.getElementById('darkVal').textContent=dark;
+};
+
+document.getElementById('clear').onclick=()=>{
+ if(!confirm('Clear the entire sketch?'))return;
+ snapshot();
+ ctx.clearRect(0,0,W,H);
+};
+
+document.getElementById('export').onclick=()=>{
+ const output=document.createElement('canvas');
+ output.width=W*2;output.height=H*2;
+ const out=output.getContext('2d');
+ out.scale(2,2);
+ out.fillStyle='#f7f6f2';
+ out.fillRect(0,0,W,H);
+ out.drawImage(canvas,0,0,W,H);
+ const a=document.createElement('a');
+ a.download='graphite-sketch.png';
+ a.href=output.toDataURL('image/png');
+ a.click();
+};
+
+// Keyboard shortcuts.
+window.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key==='z'){
+   e.preventDefault();e.shiftKey?redo():undo();
+ }
+ if((e.ctrlKey||e.metaKey)&&e.key==='y')redo();
+ if(e.key==='e'){
+   tool='eraser';
+   document.querySelector('[data-tool="eraser"]').click();
+ }
+ if(e.key==='b'){
+   tool='pencil';
+   document.querySelector('[data-tool="pencil"]').click();
+ }
+});
+</script>
+</body>
+</html>
