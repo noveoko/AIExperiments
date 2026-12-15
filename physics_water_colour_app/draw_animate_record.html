@@ -1,0 +1,3107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Atelier — Physics-Based Alcohol Marker & Bristol Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #141416;
+      color: #F4F4F6;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Custom subtle scrollbars for swatch drawer */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1C1C20;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3A3A44;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #52525E;
+    }
+
+    /* Realistic Marker Barrel Styling in Desk Tray */
+    .marker-barrel {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+    }
+    .marker-barrel:hover {
+      transform: translateY(-6px);
+    }
+    .marker-barrel.active {
+      transform: translateY(-12px);
+      box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.75), 0 0 0 2px #F8FAFC;
+    }
+
+    /* Range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px;
+      background: #32323A;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #F8FAFC;
+      margin-top: -5px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Paper drop shadow */
+    .bristol-sheet-shadow {
+      box-shadow:
+        0 25px 60px -12px rgba(0, 0, 0, 0.75),
+        0 4px 16px -2px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-[#141416]">
+
+  <!-- TOP STUDIO HEADER BAR -->
+  <header class="h-12 px-3 md:px-4 bg-[#1C1C20] border-b border-[#2C2C34] flex items-center justify-between z-30 shrink-0">
+    <!-- Brand & Document Info -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-rose-500 via-amber-400 to-cyan-500 p-[1.5px] shadow-sm">
+          <div class="w-full h-full bg-[#1C1C20] rounded-[6.5px] flex items-center justify-center">
+            <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+              <path d="m15 5 4 4" />
+            </svg>
+          </div>
+        </div>
+        <span class="font-semibold text-sm tracking-tight text-zinc-100 hidden sm:inline">ATELIER</span>
+        <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#27272E] text-zinc-400 border border-[#34343E] hidden md:inline">BRISTOL 300gsm</span>
+      </div>
+
+      <div class="h-4 w-[1px] bg-[#2E2E36] hidden sm:block"></div>
+
+      <!-- Undo / Redo / Clear -->
+      <div class="flex items-center gap-1">
+        <button id="btn-undo" title="Undo (Ctrl+Z)" class="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-[#2A2A32] disabled:opacity-35 disabled:pointer-events-none transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button id="btn-redo" title="Redo (Ctrl+Y)" class="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-[#2A2A32] disabled:opacity-35 disabled:pointer-events-none transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
+        <button id="btn-clear" title="New Bristol Sheet" class="px-2 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-[#2A2A32] transition ml-1">
+          Clear
+        </button>
+      </div>
+    </div>
+
+    <!-- Center: Live Wacom / Stylus Telemetry Pill -->
+    <div class="hidden lg:flex items-center gap-3 px-3 py-1 rounded-full bg-[#141416] border border-[#2C2C34] text-[11px] font-mono text-zinc-400">
+      <div class="flex items-center gap-1.5">
+        <span id="telemetry-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="telemetry-device" class="text-zinc-300 font-medium">STYLUS READY</span>
+      </div>
+      <span class="text-[#34343E]">|</span>
+      <div class="flex items-center gap-1">
+        <span>P:</span>
+        <span id="telemetry-pressure" class="text-zinc-100 w-9 text-right">0%</span>
+      </div>
+      <span class="text-[#34343E]">|</span>
+      <div class="flex items-center gap-1">
+        <span>TILT:</span>
+        <span id="telemetry-tilt" class="text-zinc-100 w-14 text-right">0°, 0°</span>
+      </div>
+      <span class="text-[#34343E]">|</span>
+      <div class="flex items-center gap-1.5">
+        <span>NIB:</span>
+        <div class="w-4 h-4 rounded-full bg-[#222228] border border-[#383842] flex items-center justify-center">
+          <div id="telemetry-nib-preview" class="w-3 h-1 bg-amber-400 rounded-full transition-transform duration-75"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: View Controls, Paper Settings, Swatch Drawer & Export -->
+    <div class="flex items-center gap-1.5 md:gap-2">
+      <!-- Zoom / Reset View -->
+      <div class="hidden sm:flex items-center bg-[#141416] border border-[#2C2C34] rounded-lg px-1.5 py-0.5 text-xs font-mono">
+        <button id="btn-zoom-out" class="p-1 text-zinc-400 hover:text-white" title="Zoom Out">-</button>
+        <span id="zoom-readout" class="px-1.5 text-zinc-300 min-w-[46px] text-center">100%</span>
+        <button id="btn-zoom-in" class="p-1 text-zinc-400 hover:text-white" title="Zoom In">+</button>
+        <button id="btn-reset-view" class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-[#25252C] text-zinc-300 hover:text-white" title="Reset Zoom & Rotation (R)">FIT</button>
+      </div>
+
+      <!-- Paper & Solvent Popover Toggle -->
+      <div class="relative">
+        <button id="btn-studio-settings" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#25252C] hover:bg-[#2F2F38] border border-[#34343E] text-xs font-medium text-zinc-200 transition">
+          <svg class="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+          <span class="hidden md:inline">Paper & Solvent</span>
+        </button>
+
+        <!-- Studio Physics & Paper Settings Popover -->
+        <div id="popover-settings" class="hidden absolute right-0 mt-2 w-72 rounded-xl bg-[#1C1C20] border border-[#32323C] shadow-2xl p-4 z-50 space-y-4">
+          <div class="flex items-center justify-between border-b border-[#2C2C34] pb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Substrate & Fluid Physics</span>
+            <button id="close-settings" class="text-zinc-500 hover:text-zinc-200 text-xs">✕</button>
+          </div>
+
+          <!-- Paper Surface -->
+          <div class="space-y-1.5">
+            <label class="text-xs text-zinc-400 block">Bristol Surface Finish</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-paper-tooth="smooth" class="paper-tooth-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-900 border border-transparent">
+                Plate Smooth
+              </button>
+              <button data-paper-tooth="vellum" class="paper-tooth-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#25252C] text-zinc-300 border border-[#34343E]">
+                Vellum Tooth
+              </button>
+            </div>
+          </div>
+
+          <!-- Paper Tone -->
+          <div class="space-y-1.5">
+            <label class="text-xs text-zinc-400 block">Bristol Sheet Tint</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-paper-tint="warm" class="paper-tint-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-900">
+                <span class="w-3 h-3 rounded-full bg-[#FAF8F2] border border-zinc-400"></span> Warm Natural
+              </button>
+              <button data-paper-tint="bright" class="paper-tint-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#25252C] text-zinc-300 border border-[#34343E]">
+                <span class="w-3 h-3 rounded-full bg-[#FFFFFF] border border-zinc-400"></span> Bright White
+              </button>
+            </div>
+          </div>
+
+          <!-- Solvent Wetness & Capillary Diffusion -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-zinc-400">Solvent Capillary Bleed</span>
+              <span id="val-diffusion" class="font-mono text-zinc-200">65%</span>
+            </div>
+            <input id="slider-diffusion" type="range" min="0" max="100" value="65" class="w-full" />
+          </div>
+
+          <!-- Evaporation Speed -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-zinc-400">Alcohol Evaporation Rate</span>
+              <span id="val-evap" class="font-mono text-zinc-200">50%</span>
+            </div>
+            <input id="slider-evap" type="range" min="10" max="100" value="50" class="w-full" />
+          </div>
+
+          <!-- Nib Reservoir Starvation -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-zinc-400">Dry-Brush Fiber Streaking</span>
+              <span id="val-streaking" class="font-mono text-zinc-200">55%</span>
+            </div>
+            <input id="slider-streaking" type="range" min="0" max="100" value="55" class="w-full" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Export PNG Button -->
+      <button id="btn-export" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-900 text-xs font-semibold transition shadow-sm">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span class="hidden sm:inline">Export</span>
+      </button>
+
+      <!-- Action Recorder & YouTube Video Export Toggle -->
+      <button id="btn-toggle-recorder" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#25252C] hover:bg-[#2F2F38] border border-[#34343E] text-xs font-medium text-zinc-200 transition" title="Record Actions, Playback & Export Video">
+        <span id="rec-header-dot" class="w-2 h-2 rounded-full bg-rose-500"></span>
+        <span class="hidden md:inline">Record</span>
+      </button>
+
+      <!-- Bare-Bones Animation Timeline Toggle -->
+      <button id="btn-toggle-anim" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#25252C] hover:bg-[#2F2F38] border border-[#34343E] text-xs font-medium text-zinc-200 transition" title="Toggle Animation Timeline">
+        <svg class="w-3.5 h-3.5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16"/><path d="M17 4v16"/><path d="M2 9h5"/><path d="M2 15h5"/><path d="M17 9h5"/><path d="M17 15h5"/></svg>
+        <span class="hidden md:inline">Timeline</span>
+      </button>
+
+      <!-- Toggle 100-Color Marker Case Drawer -->
+      <button id="btn-toggle-drawer" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-sm">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <span>100 Markers</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE AREA -->
+  <div class="relative flex-1 flex overflow-hidden">
+
+    <!-- LEFT FLOATING NIB & TOOL DOCK -->
+    <aside class="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 bg-[#1C1C20]/95 backdrop-blur-md border border-[#2E2E36] p-2 rounded-2xl shadow-2xl max-h-[86vh] overflow-y-auto">
+      <!-- Nib Type Selector -->
+      <div class="flex flex-col gap-1">
+        <button data-tool="brush" title="Super Brush Marker Nib (B) - Pressure Tapered" class="tool-btn active group relative w-10 h-9 rounded-xl flex items-center justify-center bg-zinc-100 text-zinc-900 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18.5 2.5c-1.8 0-4.8 2.4-7.5 6.2-1.8 2.5-3.1 5.1-3.5 6.8l3 3c1.7-.4 4.3-1.7 6.8-3.5 3.8-2.7 6.2-5.7 6.2-7.5 0-1.4-1.1-2.5-2.5-2.5-.6 0-1.4.3-2.5 1 .7-1.1 1-1.9 1-2.5 0-1.4-1.1-2.5-2.5-2.5zM5.2 17.2c-1.3.7-2.2 2.1-2.2 3.8 0 .6.4 1 1 1 1.7 0 3.1-.9 3.8-2.2l-2.6-2.6z"/>
+          </svg>
+        </button>
+
+        <button data-tool="chisel" title="Medium Broad Chisel Nib (C) - Tilt & Angle Responsive" class="tool-btn group relative w-10 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-[#2A2A32] transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 4L20 10L9 21H3V15L14 4Z"/>
+            <path d="M11 7L17 13"/>
+          </svg>
+        </button>
+
+        <button data-tool="blender" title="00 Colorless Blender (O) - Solvent Push & Gradient Softener" class="tool-btn group relative w-10 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-[#2A2A32] transition">
+          <span class="font-mono font-bold text-xs tracking-tighter border border-current rounded px-1 py-0.5">00</span>
+        </button>
+
+        <div class="h-[1px] bg-[#2E2E36] my-0.5"></div>
+
+        <!-- Traditional #2 Graphite Pencil (HB) -->
+        <button data-tool="pencil" title="Traditional #2 Graphite Pencil HB (P) - Tilt Side-Shading & Paper Tooth" class="tool-btn group relative w-10 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-[#2A2A32] transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+            <path d="m15 5 4 4"/>
+            <path d="M5.5 15.5 8.5 18.5"/>
+          </svg>
+          <span class="absolute bottom-0.5 right-1 text-[8px] font-mono font-bold opacity-75">#2</span>
+        </button>
+
+        <!-- Mechanical Pencil (0.3 / 0.5mm Fine Lead) -->
+        <button data-tool="mechpencil" title="Mechanical Pencil 0.3mm HB/2B (M) - Precision Hairline Drafting" class="tool-btn group relative w-10 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-[#2A2A32] transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 2l4 4"/>
+            <path d="M16 4l4 4L8 20l-5 1 1-5L16 4z"/>
+            <path d="M2 22l1.5-1.5"/>
+            <path d="M13 7l4 4"/>
+          </svg>
+          <span class="absolute bottom-0.5 right-1 text-[7px] font-mono font-bold opacity-75">.3</span>
+        </button>
+
+        <!-- Japanese Manga-Style Fude Brush Pen -->
+        <button data-tool="fude" title="Japanese Manga Fude Brush Pen (K) - Waterproof Sumi Calligraphic Ink" class="tool-btn group relative w-10 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-[#2A2A32] transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 3c-1.5 0-4.2 2.2-6.8 6-1.5 2.2-2.7 4.6-3.2 6.2l2.8 2.8c1.6-.5 4-1.7 6.2-3.2 3.8-2.6 6-5.3 6-6.8 0-1.1-.9-2-2-2z" fill="currentColor" fill-opacity="0.25"/>
+            <path d="M9 15.2C6.8 16 4.5 18 3 21.5c3.5-1.5 5.5-3.8 6.3-6"/>
+            <path d="M13 8l3 3"/>
+          </svg>
+          <span class="absolute bottom-0.5 right-1 text-[8px] font-mono font-bold opacity-75">筆</span>
+        </button>
+
+        <button data-tool="fineliner" title="0.3mm Waterproof Multiliner (F)" class="tool-btn group relative w-10 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-[#2A2A32] transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+            <path d="M2 2l7.586 7.586"/>
+          </svg>
+        </button>
+
+        <div class="h-[1px] bg-[#2E2E36] my-0.5"></div>
+
+        <button data-tool="eraser" title="Kneaded Eraser / Graphite & Solvent Lift (E)" class="tool-btn group relative w-10 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-[#2A2A32] transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>
+            <path d="M22 21H7"/>
+            <path d="m5 11 9 9"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="h-[1px] bg-[#2E2E36]"></div>
+
+      <!-- Nib Size & Chisel Angle Controls -->
+      <div class="flex flex-col items-center gap-1.5 py-0.5">
+        <div class="flex flex-col items-center gap-0.5" title="Nib / Lead / Brush Scale">
+          <span class="text-[9px] font-mono text-zinc-400 uppercase">SIZE</span>
+          <span id="nib-size-label" class="text-[11px] font-mono font-semibold text-zinc-200">18</span>
+          <div class="flex flex-col gap-1">
+            <button id="btn-size-up" class="w-7 h-5 rounded bg-[#25252C] hover:bg-[#32323C] text-xs font-bold text-zinc-300">+</button>
+            <button id="btn-size-down" class="w-7 h-5 rounded bg-[#25252C] hover:bg-[#32323C] text-xs font-bold text-zinc-300">−</button>
+          </div>
+        </div>
+
+        <!-- Mechanical Pencil Lead Grade Toggle (0.3mm HB / 0.5mm 2B) -->
+        <div id="mech-lead-control" class="hidden flex-col items-center gap-1 pt-1 border-t border-[#2E2E36]" title="Toggle Mechanical Lead Grade">
+          <span class="text-[9px] font-mono text-zinc-400 uppercase">LEAD</span>
+          <button id="btn-toggle-lead" class="px-1.5 py-1 rounded bg-[#25252C] hover:bg-[#32323C] border border-[#383844] text-[10px] font-mono font-semibold text-zinc-200">
+            0.3 HB
+          </button>
+        </div>
+
+        <!-- Chisel Rotation Dial -->
+        <div id="chisel-angle-control" class="flex flex-col items-center gap-1 pt-1 border-t border-[#2E2E36]" title="Chisel Nib Angle (or use Stylus Tilt / Barrel Twist)">
+          <span class="text-[9px] font-mono text-zinc-400 uppercase">ANGLE</span>
+          <button id="btn-rotate-nib" class="w-7 h-7 rounded-full bg-[#25252C] hover:bg-[#32323C] border border-[#383844] flex items-center justify-center relative" title="Click to rotate chisel 15°">
+            <div id="nib-dial-bar" class="w-4 h-1.5 bg-amber-400 rounded-full" style="transform: rotate(-35deg);"></div>
+          </button>
+          <span id="nib-angle-label" class="text-[10px] font-mono text-zinc-400">-35°</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER INTERACTIVE BRISTOL CANVAS VIEWPORT -->
+    <main id="viewport" class="relative flex-1 h-full w-full overflow-hidden flex items-center justify-center bg-[#141416] cursor-crosshair">
+      <!-- Subtle drafting table grid background -->
+      <div class="absolute inset-0 opacity-[0.04] pointer-events-none"
+           style="background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 24px 24px;">
+      </div>
+
+      <!-- Transformable Bristol Paper Container -->
+      <div id="paper-transform-wrapper" class="relative origin-center transition-transform duration-75 ease-out will-change-transform">
+        <div id="paper-container" class="relative rounded-[3px] overflow-hidden bristol-sheet-shadow bg-[#FAF8F2]">
+          <!-- Layer 0: Procedural Bristol Paper Texture + Alcohol Ink Dye Layer -->
+          <canvas id="canvas-ink" class="block"></canvas>
+          <!-- Layer 1: Graphite Layer (Traditional #2 Pencil & Mechanical Pencil) -->
+          <canvas id="canvas-graphite" class="absolute inset-0 pointer-events-none"></canvas>
+          <!-- Layer 2: Waterproof Sumi Fude Brush Pen & 0.3mm Multiliner Layer -->
+          <canvas id="canvas-liner" class="absolute inset-0 pointer-events-none"></canvas>
+          <!-- Layer 2.5: Bare-Bones Animation Onion Skin Preview Layer -->
+          <canvas id="canvas-onion" class="absolute inset-0 pointer-events-none"></canvas>
+          <!-- Layer 3: Live Wet Solvent Sheen & Nib Cursor Overlay -->
+          <canvas id="canvas-overlay" class="absolute inset-0 pointer-events-none"></canvas>
+        </div>
+
+        <!-- Subtle Paper Watermark Label -->
+        <div class="mt-2 flex items-center justify-between text-[10px] font-mono text-zinc-500 px-1 pointer-events-none">
+          <span>STRATHMORE-STYLE 500 SERIES BRISTOL • 100% COTTON</span>
+          <span id="wet-status-indicator" class="text-zinc-500">SOLVENT DRY</span>
+        </div>
+      </div>
+
+      <!-- Floating Gesture / Shortcut Hint Pill (Top-Center) -->
+      <div class="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-none hidden md:flex items-center gap-3 px-3 py-1 rounded-full bg-[#1C1C20]/80 backdrop-blur border border-[#2C2C34] text-[11px] text-zinc-400">
+        <span><kbd class="text-zinc-200 font-mono">Space+Drag</kbd> Pan</span>
+        <span>•</span>
+        <span><kbd class="text-zinc-200 font-mono">Wheel</kbd> Zoom</span>
+        <span>•</span>
+        <span><kbd class="text-zinc-200 font-mono">Alt+Wheel</kbd> Rotate Sheet</span>
+        <span>•</span>
+        <span><kbd class="text-zinc-200 font-mono">[ ]</kbd> Nib Size</span>
+      </div>
+    </main>
+
+    <!-- FLOATING ACTION RECORDER & YOUTUBE VIDEO EXPORT PANEL -->
+    <section id="recorder-panel" class="hidden fixed top-14 right-3 w-80 sm:w-88 rounded-2xl bg-[#1C1C20]/98 backdrop-blur-xl border border-[#32323C] shadow-2xl p-3.5 z-40 space-y-3">
+      <div class="flex items-center justify-between border-b border-[#2C2C34] pb-2">
+        <div class="flex items-center gap-2">
+          <span id="rec-status-badge" class="w-2.5 h-2.5 rounded-full bg-zinc-500"></span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-200">Action Recorder & Video</span>
+        </div>
+        <button id="btn-close-recorder" class="text-zinc-500 hover:text-zinc-200 text-xs">✕</button>
+      </div>
+
+      <!-- Primary Record / Stop / Playback Controls -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="btn-rec-toggle" class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">
+          <span class="w-2 h-2 rounded-full bg-white"></span>
+          <span id="btn-rec-label">Record</span>
+        </button>
+
+        <button id="btn-rec-play" disabled class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-[#26262E] hover:bg-[#32323C] disabled:opacity-40 disabled:pointer-events-none text-zinc-100 text-xs font-semibold border border-[#363642] transition">
+          <span id="btn-rec-play-icon">▶</span>
+          <span id="btn-rec-play-label">Play</span>
+        </button>
+
+        <button id="btn-rec-clear" disabled class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-[#26262E] hover:bg-[#32323C] disabled:opacity-40 disabled:pointer-events-none text-zinc-300 text-xs font-medium border border-[#363642] transition">
+          Reset
+        </button>
+      </div>
+
+      <!-- Recorded Events & Playback Scrubber -->
+      <div class="space-y-1.5 bg-[#141417] border border-[#2A2A32] rounded-xl p-2.5">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span id="rec-event-count" class="text-zinc-400">0 actions</span>
+          <span id="rec-time-readout" class="text-zinc-200">0.0s / 0.0s</span>
+        </div>
+        <input id="rec-scrubber" type="range" min="0" max="1000" value="0" disabled class="w-full" />
+        <div class="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
+          <span>Playback Speed</span>
+          <div class="flex items-center gap-1 font-mono">
+            <button data-rec-speed="1" class="rec-speed-btn px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-900 font-semibold">1x</button>
+            <button data-rec-speed="2" class="rec-speed-btn px-1.5 py-0.5 rounded bg-[#25252D] text-zinc-300">2x</button>
+            <button data-rec-speed="4" class="rec-speed-btn px-1.5 py-0.5 rounded bg-[#25252D] text-zinc-300">4x</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- YouTube Video Export Controls -->
+      <div class="space-y-2 pt-1 border-t border-[#2C2C34]">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-zinc-400 font-medium">YouTube Video Export</span>
+          <span id="video-export-status" class="font-mono text-[10px] text-zinc-500">READY</span>
+        </div>
+        <div class="grid grid-cols-1 gap-1.5">
+          <select id="video-source-select" class="bg-[#25252D] border border-[#363642] rounded-lg px-2 py-1.5 text-[11px] font-mono text-zinc-200 focus:outline-none">
+            <option value="auto">Source: Auto (Recorded Actions / Animation)</option>
+            <option value="actions">Source: Recorded Drawing Actions</option>
+            <option value="animation">Source: Animation Timeline Frames</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <select id="video-res-select" class="bg-[#25252D] border border-[#363642] rounded-lg px-2 py-1.5 text-[11px] font-mono text-zinc-200 focus:outline-none">
+            <option value="1280x720">YouTube HD (1280×720)</option>
+            <option value="1920x1080">YouTube FHD (1920×1080)</option>
+          </select>
+          <button id="btn-export-video" disabled class="flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-semibold transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+            <span id="btn-export-video-label">Export Video</span>
+          </button>
+        </div>
+        <p id="video-source-hint" class="text-[10px] text-zinc-500 leading-snug">
+          Export your recorded drawing actions or your animation frames as a video file.
+        </p>
+      </div>
+    </section>
+
+    <!-- BARE-BONES ANIMATION TIMELINE BAR (TOGGLED VIA TIMELINE BUTTON) -->
+    <section id="anim-timeline-bar" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[94vw] max-w-4xl rounded-2xl bg-[#1C1C20]/96 backdrop-blur-xl border border-[#32323C] shadow-2xl p-2.5 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-anim-play" class="px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-zinc-950 text-xs font-bold transition">
+            ▶ Play Anim
+          </button>
+          <button id="btn-anim-add-frame" class="px-2.5 py-1 rounded-lg bg-[#26262E] hover:bg-[#32323C] border border-[#363642] text-xs font-medium text-zinc-200 transition">
+            + Add Frame
+          </button>
+          <button id="btn-anim-dup-frame" class="px-2.5 py-1 rounded-lg bg-[#26262E] hover:bg-[#32323C] border border-[#363642] text-xs font-medium text-zinc-200 transition">
+            Duplicate
+          </button>
+          <button id="btn-anim-del-frame" class="px-2.5 py-1 rounded-lg bg-[#26262E] hover:bg-rose-950/60 border border-[#363642] text-xs font-medium text-rose-300 transition">
+            Delete
+          </button>
+          <button id="btn-anim-export-video" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-semibold transition">
+            Export Video
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 text-[11px] font-mono">
+          <button id="btn-anim-onion" class="px-2 py-1 rounded-lg bg-indigo-600/30 border border-indigo-400/50 text-indigo-200 font-medium transition" title="Toggle Onion Skin">
+            Onion Skin: ON
+          </button>
+          <label class="flex items-center gap-1.5 text-zinc-400">
+            <span>FPS</span>
+            <input id="anim-fps-input" type="number" min="1" max="30" value="8" class="w-12 bg-[#141417] border border-[#34343E] rounded px-1.5 py-0.5 text-zinc-100 text-center" />
+          </label>
+          <span id="anim-frame-counter" class="text-zinc-300">Frame 1 / 1</span>
+          <button id="btn-close-anim" class="text-zinc-500 hover:text-zinc-200 px-1">✕</button>
+        </div>
+      </div>
+
+      <!-- Frame Strip -->
+      <div id="anim-frames-strip" class="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- BOTTOM DESK TRAY (ACTIVE MARKER RACK) -->
+    <div id="desk-tray" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-end gap-1.5 sm:gap-2 px-3 pt-2 pb-1.5 rounded-2xl bg-[#1C1C20]/95 backdrop-blur-md border border-[#30303A] shadow-2xl max-w-[95vw]">
+      <!-- Active Marker Info Readout -->
+      <div class="hidden sm:flex flex-col justify-center pr-2 mr-1 border-r border-[#2E2E36] min-w-[118px]">
+        <div class="flex items-center gap-1.5">
+          <span id="active-marker-dot" class="w-3 h-3 rounded-full border border-white/30 shadow-inner" style="background-color: #D62232;"></span>
+          <span id="active-marker-code" class="font-mono font-bold text-xs text-white">R29</span>
+        </div>
+        <span id="active-marker-name" class="text-[11px] text-zinc-400 truncate max-w-[115px] mt-0.5">Lipstick Red</span>
+        <!-- Ink Reservoir Level Bar -->
+        <div class="mt-1.5 flex items-center gap-1.5" title="Nib Ink Saturation (recharges automatically between strokes)">
+          <div class="w-16 h-1.5 bg-[#121215] rounded-full overflow-hidden border border-[#2E2E36]">
+            <div id="reservoir-bar" class="h-full bg-emerald-400 transition-all duration-100" style="width: 100%;"></div>
+          </div>
+          <span class="text-[9px] font-mono text-zinc-500">INK</span>
+        </div>
+      </div>
+
+      <!-- 8 Quick-Access Marker Caps Laid Out on Desk -->
+      <div id="tray-markers-list" class="flex items-end gap-1.5 sm:gap-2 overflow-x-auto py-0.5 px-0.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <!-- Quick Button to Open 100-Color Case -->
+      <button id="btn-tray-more" title="Browse All 100 Colors" class="ml-1 w-9 h-12 rounded-xl bg-[#25252C] hover:bg-[#32323C] border border-[#383844] flex flex-col items-center justify-center gap-0.5 text-zinc-300 hover:text-white transition shrink-0">
+        <span class="text-sm font-bold leading-none">+</span>
+        <span class="text-[9px] font-mono">100</span>
+      </button>
+    </div>
+
+    <!-- RIGHT COLLAPSIBLE 100-COLOR MARKER CASE DRAWER -->
+    <aside id="marker-drawer" class="fixed top-12 right-0 bottom-0 w-80 sm:w-96 bg-[#1C1C20]/98 backdrop-blur-xl border-l border-[#30303A] z-40 transform translate-x-full transition-transform duration-250 ease-out flex flex-col shadow-2xl">
+      <!-- Drawer Header -->
+      <div class="p-3.5 border-b border-[#2C2C34] flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Professional 100-Marker Set</h2>
+          <p class="text-[11px] text-zinc-400">Click to equip & place on desk tray</p>
+        </div>
+        <button id="btn-close-drawer" class="w-8 h-8 rounded-lg bg-[#25252C] hover:bg-[#32323C] text-zinc-300 flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- Search & Family Filter -->
+      <div class="p-3 border-b border-[#2C2C34] space-y-2.5 bg-[#18181B]">
+        <div class="relative">
+          <input id="marker-search" type="text" placeholder="Search code (e.g. B29, N4, E33) or name..." class="w-full bg-[#24242B] border border-[#34343E] rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500" />
+          <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
+
+        <!-- Chromatic Family Pills -->
+        <div id="family-filters" class="flex flex-wrap gap-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- 100 Swatches Grid -->
+      <div id="swatches-container" class="flex-1 overflow-y-auto p-3 space-y-4">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- CUSTOM MODAL / TOAST NOTIFICATION -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1C1C20] border border-[#32323C] rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-semibold text-white">Start a Fresh Bristol Sheet?</h3>
+      <p class="text-xs text-zinc-400 leading-relaxed">This will clear all alcohol marker layers, graphite shading, and waterproof ink lines from the current sheet. You can undo this action immediately if needed.</p>
+      <div class="flex justify-end gap-2">
+        <button id="modal-cancel" class="px-3.5 py-1.5 rounded-lg bg-[#26262E] hover:bg-[#32323C] text-xs font-medium text-zinc-300">Cancel</button>
+        <button id="modal-confirm" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white">Clear Sheet</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-notification" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 bg-[#25252D] border border-[#3B3B46] text-zinc-100 text-xs font-medium px-3.5 py-2 rounded-full shadow-xl">
+    Saved PNG
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Safe storage helper for file:// opaque origins where localStorage may throw SecurityError
+  const safeStorage = {
+    get(key, fallback = null) {
+      try {
+        return window.localStorage ? window.localStorage.getItem(key) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    },
+    set(key, val) {
+      try {
+        if (window.localStorage) window.localStorage.setItem(key, val);
+      } catch (e) {
+        // Ignore opaque origin storage restrictions on file://
+      }
+    }
+  };
+
+  // ============================================================================
+  // 1. FULL 100-COLOR ALCOHOL MARKER SYSTEM
+  // ============================================================================
+  const MARKER_PALETTE = [
+    // --- COLORLESS BLENDER (1) ---
+    { code: '00', name: 'Colorless Blender', hex: '#F4F6F8', family: 'Special', isBlender: true },
+
+    // --- NEUTRAL GREYS N0–N10 (11) ---
+    { code: 'N0', name: 'Neutral Grey 0', hex: '#ECEEED', family: 'Neutral Grey' },
+    { code: 'N1', name: 'Neutral Grey 1', hex: '#E0E2E1', family: 'Neutral Grey' },
+    { code: 'N2', name: 'Neutral Grey 2', hex: '#D1D4D3', family: 'Neutral Grey' },
+    { code: 'N3', name: 'Neutral Grey 3', hex: '#BFC3C2', family: 'Neutral Grey' },
+    { code: 'N4', name: 'Neutral Grey 4', hex: '#A8ACAB', family: 'Neutral Grey' },
+    { code: 'N5', name: 'Neutral Grey 5', hex: '#909493', family: 'Neutral Grey' },
+    { code: 'N6', name: 'Neutral Grey 6', hex: '#777B7A', family: 'Neutral Grey' },
+    { code: 'N7', name: 'Neutral Grey 7', hex: '#5E6261', family: 'Neutral Grey' },
+    { code: 'N8', name: 'Neutral Grey 8', hex: '#464948', family: 'Neutral Grey' },
+    { code: 'N9', name: 'Neutral Grey 9', hex: '#2F3231', family: 'Neutral Grey' },
+    { code: 'N10', name: 'Neutral Black 10', hex: '#1B1D1C', family: 'Neutral Grey' },
+
+    // --- WARM GREYS W1–W9 (6) ---
+    { code: 'W1', name: 'Warm Grey 1', hex: '#E6E2DC', family: 'Warm Grey' },
+    { code: 'W2', name: 'Warm Grey 2', hex: '#D7D2CA', family: 'Warm Grey' },
+    { code: 'W3', name: 'Warm Grey 3', hex: '#C3BDB3', family: 'Warm Grey' },
+    { code: 'W5', name: 'Warm Grey 5', hex: '#9A9389', family: 'Warm Grey' },
+    { code: 'W7', name: 'Warm Grey 7', hex: '#69635B', family: 'Warm Grey' },
+    { code: 'W9', name: 'Warm Grey 9', hex: '#3B3732', family: 'Warm Grey' },
+
+    // --- COOL GREYS C1–C9 (6) ---
+    { code: 'C1', name: 'Cool Grey 1', hex: '#DCE2E7', family: 'Cool Grey' },
+    { code: 'C2', name: 'Cool Grey 2', hex: '#C9D1D8', family: 'Cool Grey' },
+    { code: 'C3', name: 'Cool Grey 3', hex: '#B3BDC6', family: 'Cool Grey' },
+    { code: 'C5', name: 'Cool Grey 5', hex: '#86929D', family: 'Cool Grey' },
+    { code: 'C7', name: 'Cool Grey 7', hex: '#56616B', family: 'Cool Grey' },
+    { code: 'C9', name: 'Cool Grey 9', hex: '#2B3238', family: 'Cool Grey' },
+
+    // --- REDS (8) ---
+    { code: 'R02', name: 'Rose Salmon', hex: '#F9C4BE', family: 'Reds' },
+    { code: 'R14', name: 'Light Rouge', hex: '#F48980', family: 'Reds' },
+    { code: 'R22', name: 'Light Prawn', hex: '#F26D68', family: 'Reds' },
+    { code: 'R27', name: 'Cadmium Red', hex: '#E63946', family: 'Reds' },
+    { code: 'R29', name: 'Lipstick Red', hex: '#D62232', family: 'Reds' },
+    { code: 'R39', name: 'Garnet', hex: '#A91D3A', family: 'Reds' },
+    { code: 'R59', name: 'Cardinal', hex: '#881832', family: 'Reds' },
+    { code: 'R89', name: 'Dark Red', hex: '#5E1224', family: 'Reds' },
+
+    // --- CORALS & ORANGES (8) ---
+    { code: 'YR00', name: 'Powder Pink', hex: '#FCD5BE', family: 'Oranges' },
+    { code: 'YR02', name: 'Light Orange', hex: '#FBB488', family: 'Oranges' },
+    { code: 'YR04', name: 'Chrome Orange', hex: '#F88B44', family: 'Oranges' },
+    { code: 'YR07', name: 'Cadmium Orange', hex: '#EF6222', family: 'Oranges' },
+    { code: 'YR09', name: 'Chinese Orange', hex: '#DC4718', family: 'Oranges' },
+    { code: 'YR16', name: 'Apricot', hex: '#F99D33', family: 'Oranges' },
+    { code: 'YR24', name: 'Pale Sepia', hex: '#E5A94C', family: 'Oranges' },
+    { code: 'YR68', name: 'Orange', hex: '#F06A1D', family: 'Oranges' },
+
+    // --- YELLOWS (8) ---
+    { code: 'Y00', name: 'Barium Yellow', hex: '#FCF8C8', family: 'Yellows' },
+    { code: 'Y02', name: 'Canary Yellow', hex: '#F9EF88', family: 'Yellows' },
+    { code: 'Y06', name: 'Yellow', hex: '#F7E342', family: 'Yellows' },
+    { code: 'Y08', name: 'Acid Yellow', hex: '#F5D316', family: 'Yellows' },
+    { code: 'Y15', name: 'Cadmium Yellow', hex: '#F8C61E', family: 'Yellows' },
+    { code: 'Y17', name: 'Golden Yellow', hex: '#F3B21B', family: 'Yellows' },
+    { code: 'Y26', name: 'Mustard', hex: '#D8B338', family: 'Yellows' },
+    { code: 'Y38', name: 'Honey', hex: '#F4A938', family: 'Yellows' },
+
+    // --- YELLOW-GREENS (7) ---
+    { code: 'YG03', name: 'Yellow Green', hex: '#D5E693', family: 'Yellow-Greens' },
+    { code: 'YG06', name: 'Yellowish Green', hex: '#B4D96A', family: 'Yellow-Greens' },
+    { code: 'YG09', name: 'Lettuce Green', hex: '#7AC143', family: 'Yellow-Greens' },
+    { code: 'YG17', name: 'Grass Green', hex: '#56AC38', family: 'Yellow-Greens' },
+    { code: 'YG23', name: 'New Leaf', hex: '#C3DC69', family: 'Yellow-Greens' },
+    { code: 'YG63', name: 'Pea Green', hex: '#88B476', family: 'Yellow-Greens' },
+    { code: 'YG67', name: 'Moss', hex: '#5D8C54', family: 'Yellow-Greens' },
+
+    // --- GREENS (8) ---
+    { code: 'G00', name: 'Jade Green', hex: '#D4EFE3', family: 'Greens' },
+    { code: 'G02', name: 'Spectrum Green', hex: '#9AD8B7', family: 'Greens' },
+    { code: 'G05', name: 'Emerald Green', hex: '#49B675', family: 'Greens' },
+    { code: 'G07', name: 'Nile Green', hex: '#2E9E5B', family: 'Greens' },
+    { code: 'G14', name: 'Apple Green', hex: '#6EC071', family: 'Greens' },
+    { code: 'G17', name: 'Forest Green', hex: '#1E824C', family: 'Greens' },
+    { code: 'G28', name: 'Ocean Green', hex: '#156642', family: 'Greens' },
+    { code: 'G99', name: 'Olive', hex: '#4B632C', family: 'Greens' },
+
+    // --- TEALS & BLUE-GREENS (7) ---
+    { code: 'BG01', name: 'Aqua Blue', hex: '#BDE6EC', family: 'Teals' },
+    { code: 'BG05', name: 'Holiday Blue', hex: '#63C5D8', family: 'Teals' },
+    { code: 'BG09', name: 'Blue Green', hex: '#189AB4', family: 'Teals' },
+    { code: 'BG13', name: 'Mint Green', hex: '#9AD9D3', family: 'Teals' },
+    { code: 'BG15', name: 'Aqua', hex: '#5CC2BA', family: 'Teals' },
+    { code: 'BG49', name: 'Duck Blue', hex: '#0E7C86', family: 'Teals' },
+    { code: 'BG72', name: 'Ice Ocean', hex: '#4A8993', family: 'Teals' },
+
+    // --- BLUES (10) ---
+    { code: 'B00', name: 'Frost Blue', hex: '#D6EEF8', family: 'Blues' },
+    { code: 'B02', name: 'Robins Egg Blue', hex: '#9CD8F2', family: 'Blues' },
+    { code: 'B05', name: 'Process Blue', hex: '#38B2E6', family: 'Blues' },
+    { code: 'B14', name: 'Light Blue', hex: '#5AC0EC', family: 'Blues' },
+    { code: 'B18', name: 'Lapis Lazuli', hex: '#1D82C8', family: 'Blues' },
+    { code: 'B24', name: 'Sky', hex: '#72B9E8', family: 'Blues' },
+    { code: 'B29', name: 'Ultramarine', hex: '#1663B8', family: 'Blues' },
+    { code: 'B37', name: 'Antwerp Blue', hex: '#1B4B8A', family: 'Blues' },
+    { code: 'B39', name: 'Prussian Blue', hex: '#173668', family: 'Blues' },
+    { code: 'B97', name: 'Night Blue', hex: '#345275', family: 'Blues' },
+
+    // --- VIOLETS & PURPLES (8) ---
+    { code: 'V01', name: 'Heath', hex: '#E1C8E6', family: 'Violets' },
+    { code: 'V04', name: 'Lilac', hex: '#C79AD6', family: 'Violets' },
+    { code: 'V06', name: 'Lavender', hex: '#A76EC4', family: 'Violets' },
+    { code: 'V09', name: 'Violet', hex: '#7A3BA3', family: 'Violets' },
+    { code: 'V12', name: 'Pale Lilac', hex: '#DECBE8', family: 'Violets' },
+    { code: 'V17', name: 'Amethyst', hex: '#7D5BA6', family: 'Violets' },
+    { code: 'BV04', name: 'Blue Berry', hex: '#6B79B8', family: 'Violets' },
+    { code: 'BV08', name: 'Blue Violet', hex: '#544596', family: 'Violets' },
+
+    // --- PINKS & MAGENTAS (7) ---
+    { code: 'RV02', name: 'Sugared Almond', hex: '#FAD2E1', family: 'Pinks' },
+    { code: 'RV04', name: 'Shock Pink', hex: '#F696B9', family: 'Pinks' },
+    { code: 'RV09', name: 'Fuchsia', hex: '#DF488B', family: 'Pinks' },
+    { code: 'RV14', name: 'Begonia Pink', hex: '#F1729F', family: 'Pinks' },
+    { code: 'RV19', name: 'Red Violet', hex: '#C92B72', family: 'Pinks' },
+    { code: 'RV29', name: 'Crimson', hex: '#B81D5E', family: 'Pinks' },
+    { code: 'RV69', name: 'Peony', hex: '#7D3556', family: 'Pinks' },
+
+    // --- EARTH & SKIN TONES (13) ---
+    { code: 'E00', name: 'Cotton Pearl', hex: '#FBECE2', family: 'Earth & Skin' },
+    { code: 'E02', name: 'Fruit Pink', hex: '#F8D4C2', family: 'Earth & Skin' },
+    { code: 'E11', name: 'Barley Beige', hex: '#F4CEB4', family: 'Earth & Skin' },
+    { code: 'E13', name: 'Light Suntan', hex: '#E6B392', family: 'Earth & Skin' },
+    { code: 'E15', name: 'Dark Suntan', hex: '#D9966E', family: 'Earth & Skin' },
+    { code: 'E25', name: 'Caribe Cocoa', hex: '#B8734B', family: 'Earth & Skin' },
+    { code: 'E29', name: 'Burnt Umber', hex: '#7A3E24', family: 'Earth & Skin' },
+    { code: 'E31', name: 'Brick Beige', hex: '#E8CFAF', family: 'Earth & Skin' },
+    { code: 'E33', name: 'Sand', hex: '#DCBA8E', family: 'Earth & Skin' },
+    { code: 'E37', name: 'Sepia', hex: '#B4824E', family: 'Earth & Skin' },
+    { code: 'E47', name: 'Dark Brown', hex: '#6B4E3B', family: 'Earth & Skin' },
+    { code: 'E49', name: 'Dark Bark', hex: '#473327', family: 'Earth & Skin' },
+    { code: 'E57', name: 'Light Walnut', hex: '#946542', family: 'Earth & Skin' }
+  ];
+
+  // Default 8 markers arranged on the studio desk tray
+  const DEFAULT_TRAY_CODES = ['00', 'R29', 'YR04', 'Y15', 'YG09', 'B29', 'E11', 'N4'];
+
+  // ============================================================================
+  // 2. APPLICATION STATE & STUDIO CONFIGURATION
+  // ============================================================================
+  const STATE = {
+    width: 1280,
+    height: 920,
+
+    // Active Tool & Nib
+    tool: 'brush', // 'brush' | 'chisel' | 'blender' | 'pencil' | 'mechpencil' | 'fude' | 'fineliner' | 'eraser'
+    activeMarkerCode: 'R29',
+    trayCodes: [...DEFAULT_TRAY_CODES],
+    nibSize: 18,
+    chiselAngleDeg: -35,
+    mechLeadGrade: '0.3 HB', // '0.3 HB' | '0.5 2B'
+
+    // Nib Reservoir & Stroke Physics
+    reservoir: 1.0,
+    fudeInkLoad: 1.0,
+    diffusionRate: 0.65,
+    evaporationRate: 0.50,
+    streakingAmount: 0.55,
+
+    // Paper Substrate
+    paperTooth: 'smooth',  // 'smooth' | 'vellum'
+    paperTint: 'warm',     // 'warm' | 'bright'
+
+    // Viewport Camera Transform
+    zoom: 0.85,
+    panX: 0,
+    panY: 0,
+    rotationDeg: 0,
+    isPanning: false,
+    spacePressed: false,
+    lastPanClientX: 0,
+    lastPanClientY: 0,
+
+    // Pointer / Stylus State
+    isDrawing: false,
+    lastX: 0,
+    lastY: 0,
+    lastPressure: 0.5,
+    lastTime: 0,
+    pointerType: 'mouse',
+    livePressure: 0,
+    liveTiltX: 0,
+    liveTiltY: 0,
+    liveTwist: 0,
+    effectiveNibAngleRad: (-35 * Math.PI) / 180,
+
+    // History Stack
+    history: [],
+    historyIndex: -1,
+    maxHistory: 18,
+
+    // Action Recorder & Video Export State
+    recorderOpen: false,
+    isRecording: false,
+    recordStartTime: 0,
+    recordedEvents: [],
+    isPlayingActions: false,
+    playbackStartTime: 0,
+    playbackCursorMs: 0,
+    playbackSpeed: 1,
+    playbackEventIndex: 0,
+    videoSourceMode: 'auto', // 'auto' | 'actions' | 'animation'
+    isExportingVideo: false,
+
+    // Bare-Bones Animation Timeline State
+    animOpen: false,
+    isPlayingAnim: false,
+    animFps: 8,
+    onionSkinEnabled: true,
+    activeFrameIndex: 0,
+    animFrames: [],
+    lastAnimTickTime: 0,
+
+    // UI Drawer & Filter
+    drawerOpen: false,
+    selectedFamily: 'All',
+    searchQuery: ''
+  };
+
+  // ============================================================================
+  // 3. DOM REFERENCES & CANVAS BUFFERS
+  // ============================================================================
+  const viewportEl = document.getElementById('viewport');
+  const wrapperEl = document.getElementById('paper-transform-wrapper');
+  const paperContainerEl = document.getElementById('paper-container');
+
+  const inkCanvas = document.getElementById('canvas-ink');
+  const graphiteCanvas = document.getElementById('canvas-graphite');
+  const linerCanvas = document.getElementById('canvas-liner');
+  const onionCanvas = document.getElementById('canvas-onion');
+  const overlayCanvas = document.getElementById('canvas-overlay');
+
+  const inkCtx = inkCanvas.getContext('2d', { willReadFrequently: true });
+  const graphiteCtx = graphiteCanvas.getContext('2d', { willReadFrequently: true });
+  const linerCtx = linerCanvas.getContext('2d', { willReadFrequently: true });
+  const onionCtx = onionCanvas.getContext('2d');
+  const overlayCtx = overlayCanvas.getContext('2d');
+
+  const PIXEL_COUNT = STATE.width * STATE.height;
+
+  // Optical Dye Absorption & Solvent Wetness Buffers
+  const dyeR = new Float32Array(PIXEL_COUNT);
+  const dyeG = new Float32Array(PIXEL_COUNT);
+  const dyeB = new Float32Array(PIXEL_COUNT);
+  const solventWet = new Float32Array(PIXEL_COUNT);
+
+  const tempDyeR = new Float32Array(PIXEL_COUNT);
+  const tempDyeG = new Float32Array(PIXEL_COUNT);
+  const tempDyeB = new Float32Array(PIXEL_COUNT);
+  const tempWet = new Float32Array(PIXEL_COUNT);
+
+  // Precomputed Bristol Paper Grain Texture
+  const paperBaseR = new Uint8ClampedArray(PIXEL_COUNT);
+  const paperBaseG = new Uint8ClampedArray(PIXEL_COUNT);
+  const paperBaseB = new Uint8ClampedArray(PIXEL_COUNT);
+  const paperToothMap = new Float32Array(PIXEL_COUNT);
+
+  let toothPatternCanvas = null;
+  let toothPattern = null;
+  let inkImageData = null;
+
+  // Reusable scratch canvases for onion-skinning & frame compositing
+  const onionScratchCanvas = document.createElement('canvas');
+  onionScratchCanvas.width = STATE.width;
+  onionScratchCanvas.height = STATE.height;
+  const onionScratchCtx = onionScratchCanvas.getContext('2d');
+
+  const onionLayerScratchCanvas = document.createElement('canvas');
+  onionLayerScratchCanvas.width = STATE.width;
+  onionLayerScratchCanvas.height = STATE.height;
+  const onionLayerScratchCtx = onionLayerScratchCanvas.getContext('2d');
+
+  // Dirty rectangle tracking for high-FPS partial updates
+  let dirtyMinX = STATE.width;
+  let dirtyMinY = STATE.height;
+  let dirtyMaxX = 0;
+  let dirtyMaxY = 0;
+  let hasActiveWetness = false;
+
+  // ============================================================================
+  // 4. PROCEDURAL BRISTOL BOARD TEXTURE GENERATOR
+  // ============================================================================
+  function generateBristolPaper() {
+    const w = STATE.width;
+    const h = STATE.height;
+    const isWarm = STATE.paperTint === 'warm';
+    const isVellum = STATE.paperTooth === 'vellum';
+
+    // Warm Natural Bristol (#FAF8F2) vs Bright White Bristol (#FFFFFF)
+    const baseR = isWarm ? 250 : 255;
+    const baseG = isWarm ? 248 : 255;
+    const baseB = isWarm ? 242 : 255;
+    const grainAmp = isVellum ? 9.5 : 4.0;
+
+    let seed = 1337;
+    function fastRand() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const idx = row + x;
+        // Multi-scale cotton fiber & calendered plate texture
+        const fine = (fastRand() - 0.5) * 2.0;
+        const laid = Math.sin(x * 0.21 + y * 0.09) * Math.cos(x * 0.08 - y * 0.24);
+        const fiber = (fine * 0.72 + laid * 0.28) * grainAmp;
+
+        paperBaseR[idx] = Math.max(220, Math.min(255, Math.round(baseR + fiber)));
+        paperBaseG[idx] = Math.max(220, Math.min(255, Math.round(baseG + fiber)));
+        paperBaseB[idx] = Math.max(220, Math.min(255, Math.round(baseB + fiber)));
+
+        // Micro-tooth absorption multiplier (valleys hold slightly more dye, peaks catch graphite)
+        paperToothMap[idx] = 1.0 - (fiber / 32.0);
+      }
+    }
+
+    buildBristolToothPattern();
+    paperContainerEl.style.backgroundColor = isWarm ? '#FAF8F2' : '#FFFFFF';
+    markDirty(0, 0, w - 1, h - 1);
+    renderInkBufferToCanvas();
+  }
+
+  /**
+   * Generates a tileable 128x128 high-frequency Bristol micro-tooth pattern used by
+   * the Traditional #2 Graphite Pencil, Mechanical Pencil, and Fude Brush dry-flicks.
+   */
+  function buildBristolToothPattern() {
+    if (!toothPatternCanvas) {
+      toothPatternCanvas = document.createElement('canvas');
+      toothPatternCanvas.width = 128;
+      toothPatternCanvas.height = 128;
+    }
+    const pCtx = toothPatternCanvas.getContext('2d');
+    const img = pCtx.createImageData(128, 128);
+    const data = img.data;
+    const isVellum = STATE.paperTooth === 'vellum';
+
+    let seed = 4242;
+    function rand() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+
+    for (let y = 0; y < 128; y++) {
+      for (let x = 0; x < 128; x++) {
+        const idx = (y * 128 + x) * 4;
+        const pulp = rand();
+        const wave = 0.5 + 0.5 * Math.sin(x * 0.45 + y * 0.22) * Math.cos(x * 0.18 - y * 0.52);
+        const grain = pulp * 0.72 + wave * 0.28;
+
+        const contrast = isVellum ? 1.55 : 0.85;
+        const alpha = Math.max(0.12, Math.min(1.0, 0.55 + (grain - 0.5) * contrast));
+
+        const glint = grain > 0.84 ? 22 : 0;
+        data[idx] = 56 + glint;
+        data[idx + 1] = 58 + glint;
+        data[idx + 2] = 62 + glint;
+        data[idx + 3] = Math.round(alpha * 255);
+      }
+    }
+    pCtx.putImageData(img, 0, 0);
+    toothPattern = graphiteCtx.createPattern(toothPatternCanvas, 'repeat');
+  }
+
+  // ============================================================================
+  // 5. OPTICAL BEER-LAMBERT & SOLVENT DIFFUSION PHYSICS ENGINE
+  // ============================================================================
+  function hexToAbsorption(hex) {
+    const r = Math.max(0.02, parseInt(hex.slice(1, 3), 16) / 255);
+    const g = Math.max(0.02, parseInt(hex.slice(3, 5), 16) / 255);
+    const b = Math.max(0.02, parseInt(hex.slice(5, 7), 16) / 255);
+
+    const scale = 0.62;
+    return {
+      aR: -Math.log(r) * scale,
+      aG: -Math.log(g) * scale,
+      aB: -Math.log(b) * scale
+    };
+  }
+
+  function markDirty(x0, y0, x1, y1) {
+    const pad = 6;
+    dirtyMinX = Math.max(0, Math.min(dirtyMinX, Math.floor(x0 - pad)));
+    dirtyMinY = Math.max(0, Math.min(dirtyMinY, Math.floor(y0 - pad)));
+    dirtyMaxX = Math.min(STATE.width - 1, Math.max(dirtyMaxX, Math.ceil(x1 + pad)));
+    dirtyMaxY = Math.min(STATE.height - 1, Math.max(dirtyMaxY, Math.ceil(y1 + pad)));
+  }
+
+  function depositMarkerDab(cx, cy, radiusX, radiusY, angleRad, pressure, velocity, marker, isBlender, isEraser) {
+    const w = STATE.width;
+    const h = STATE.height;
+
+    const maxR = Math.max(radiusX, radiusY) + 3;
+    const minX = Math.max(1, Math.floor(cx - maxR));
+    const maxX = Math.min(w - 2, Math.ceil(cx + maxR));
+    const minY = Math.max(1, Math.floor(cy - maxR));
+    const maxY = Math.min(h - 2, Math.ceil(cy + maxR));
+
+    if (minX >= maxX || minY >= maxY) return;
+
+    const cosA = Math.cos(-angleRad);
+    const sinA = Math.sin(-angleRad);
+
+    const reservoirFactor = 0.25 + 0.75 * STATE.reservoir;
+    const speedStreakFactor = Math.min(1.0, velocity / 2.6) * STATE.streakingAmount * (1.15 - reservoirFactor * 0.65);
+
+    const abs = (!isBlender && !isEraser) ? hexToAbsorption(marker.hex) : { aR: 0, aG: 0, aB: 0 };
+
+    const invRx = 1.0 / Math.max(0.5, radiusX);
+    const invRy = 1.0 / Math.max(0.5, radiusY);
+    const isChisel = STATE.tool === 'chisel';
+
+    for (let py = minY; py <= maxY; py++) {
+      const dy = py - cy;
+      for (let px = minX; px <= maxX; px++) {
+        const dx = px - cx;
+
+        const lx = dx * cosA - dy * sinA;
+        const ly = dx * sinA + dy * cosA;
+
+        const nx = lx * invRx;
+        const ny = ly * invRy;
+
+        let distNorm;
+        if (isChisel) {
+          const nx2 = nx * nx;
+          const ny2 = ny * ny;
+          distNorm = Math.pow(nx2 * nx2 + ny2 * ny2, 0.25);
+        } else {
+          distNorm = Math.sqrt(nx * nx + ny * ny);
+        }
+
+        if (distNorm > 1.0) continue;
+
+        const idx = py * w + px;
+
+        const edgeProfile = 1.0 - Math.pow(distNorm, 3.2);
+        const meniscusBoost = distNorm > 0.72 ? (1.0 + (distNorm - 0.72) * 0.45) : 1.0;
+
+        let fiberMask = 1.0;
+        if (speedStreakFactor > 0.04) {
+          const bristleWave = 0.5 + 0.5 * Math.sin(ly * 1.45 + Math.sin(lx * 0.3) * 2.0);
+          const threshold = speedStreakFactor * 0.78;
+          if (bristleWave < threshold) {
+            fiberMask = Math.max(0.08, bristleWave / Math.max(0.01, threshold));
+          }
+        }
+
+        const tooth = paperToothMap[idx];
+        const existingWet = solventWet[idx];
+
+        if (isEraser) {
+          const lift = 0.14 * edgeProfile * (0.4 + 0.6 * pressure);
+          dyeR[idx] *= (1.0 - lift);
+          dyeG[idx] *= (1.0 - lift);
+          dyeB[idx] *= (1.0 - lift);
+          solventWet[idx] = Math.max(0, existingWet - lift);
+        } else if (isBlender) {
+          const wetAdd = 0.55 * edgeProfile * (0.5 + 0.5 * pressure);
+          solventWet[idx] = Math.min(1.0, existingWet + wetAdd);
+          const dilute = 0.045 * edgeProfile * (0.4 + 0.6 * pressure);
+          dyeR[idx] *= (1.0 - dilute);
+          dyeG[idx] *= (1.0 - dilute);
+          dyeB[idx] *= (1.0 - dilute);
+        } else {
+          const wetGlide = existingWet > 0.15 ? 0.62 : 1.0;
+          const flow = (0.16 + 0.24 * pressure) * reservoirFactor * edgeProfile * meniscusBoost * fiberMask * tooth * wetGlide;
+
+          const cap = 3.4;
+          dyeR[idx] = Math.min(cap, dyeR[idx] + abs.aR * flow * (1.0 - dyeR[idx] / (cap + 0.6)));
+          dyeG[idx] = Math.min(cap, dyeG[idx] + abs.aG * flow * (1.0 - dyeG[idx] / (cap + 0.6)));
+          dyeB[idx] = Math.min(cap, dyeB[idx] + abs.aB * flow * (1.0 - dyeB[idx] / (cap + 0.6)));
+
+          solventWet[idx] = Math.min(1.0, existingWet + 0.42 * edgeProfile * fiberMask);
+        }
+      }
+    }
+
+    hasActiveWetness = true;
+    markDirty(minX, minY, maxX, maxY);
+  }
+
+  function stepFluidPhysics() {
+    if (!hasActiveWetness) return;
+
+    const w = STATE.width;
+    const h = STATE.height;
+
+    const diffStrength = STATE.diffusionRate * 0.14;
+    const evapStep = 0.008 + STATE.evaporationRate * 0.028;
+
+    let anyWetRemaining = false;
+    let wetMinX = w, wetMinY = h, wetMaxX = 0, wetMaxY = 0;
+
+    const xStart = Math.max(1, dirtyMinX - 2);
+    const yStart = Math.max(1, dirtyMinY - 2);
+    const xEnd = Math.min(w - 2, dirtyMaxX + 2);
+    const yEnd = Math.min(h - 2, dirtyMaxY + 2);
+
+    for (let y = yStart - 1; y <= yEnd + 1; y++) {
+      const row = y * w;
+      for (let x = xStart - 1; x <= xEnd + 1; x++) {
+        const idx = row + x;
+        tempDyeR[idx] = dyeR[idx];
+        tempDyeG[idx] = dyeG[idx];
+        tempDyeB[idx] = dyeB[idx];
+        tempWet[idx] = solventWet[idx];
+      }
+    }
+
+    for (let y = yStart; y <= yEnd; y++) {
+      const row = y * w;
+      for (let x = xStart; x <= xEnd; x++) {
+        const idx = row + x;
+        const wet = tempWet[idx];
+
+        const wL = tempWet[idx - 1];
+        const wR = tempWet[idx + 1];
+        const wU = tempWet[idx - w];
+        const wD = tempWet[idx + w];
+
+        const maxNeighborWet = Math.max(wet, wL, wR, wU, wD);
+        if (maxNeighborWet <= 0.005) continue;
+
+        const k = diffStrength * maxNeighborWet;
+        if (k > 0.0005) {
+          const avgR = (tempDyeR[idx - 1] + tempDyeR[idx + 1] + tempDyeR[idx - w] + tempDyeR[idx + w]) * 0.25;
+          const avgG = (tempDyeG[idx - 1] + tempDyeG[idx + 1] + tempDyeG[idx - w] + tempDyeG[idx + w]) * 0.25;
+          const avgB = (tempDyeB[idx - 1] + tempDyeB[idx + 1] + tempDyeB[idx - w] + tempDyeB[idx + w]) * 0.25;
+
+          dyeR[idx] = tempDyeR[idx] + (avgR - tempDyeR[idx]) * k;
+          dyeG[idx] = tempDyeG[idx] + (avgG - tempDyeG[idx]) * k;
+          dyeB[idx] = tempDyeB[idx] + (avgB - tempDyeB[idx]) * k;
+
+          const avgW = (wL + wR + wU + wD) * 0.25;
+          solventWet[idx] = Math.max(0, wet + (avgW - wet) * (k * 0.85) - evapStep);
+        } else {
+          solventWet[idx] = Math.max(0, wet - evapStep);
+        }
+
+        if (solventWet[idx] > 0.005) {
+          anyWetRemaining = true;
+          if (x < wetMinX) wetMinX = x;
+          if (x > wetMaxX) wetMaxX = x;
+          if (y < wetMinY) wetMinY = y;
+          if (y > wetMaxY) wetMaxY = y;
+        } else {
+          solventWet[idx] = 0;
+        }
+      }
+    }
+
+    hasActiveWetness = anyWetRemaining;
+    if (anyWetRemaining) {
+      markDirty(wetMinX, wetMinY, wetMaxX, wetMaxY);
+    }
+
+    const statusEl = document.getElementById('wet-status-indicator');
+    if (statusEl) {
+      statusEl.textContent = anyWetRemaining ? 'SOLVENT DIFFUSING…' : 'SOLVENT DRY';
+      statusEl.className = anyWetRemaining ? 'text-amber-400' : 'text-zinc-500';
+    }
+  }
+
+  function renderInkBufferToCanvas() {
+    if (dirtyMinX > dirtyMaxX || dirtyMinY > dirtyMaxY) return;
+
+    const w = STATE.width;
+    const h = STATE.height;
+
+    if (!inkImageData) {
+      inkImageData = inkCtx.createImageData(w, h);
+    }
+
+    const data = inkImageData.data;
+
+    const x0 = Math.max(0, dirtyMinX);
+    const y0 = Math.max(0, dirtyMinY);
+    const x1 = Math.min(w - 1, dirtyMaxX);
+    const y1 = Math.min(h - 1, dirtyMaxY);
+
+    for (let y = y0; y <= y1; y++) {
+      const row = y * w;
+      for (let x = x0; x <= x1; x++) {
+        const idx = row + x;
+        const p4 = idx * 4;
+
+        const aR = dyeR[idx];
+        const aG = dyeG[idx];
+        const aB = dyeB[idx];
+
+        if (aR === 0 && aG === 0 && aB === 0) {
+          data[p4] = paperBaseR[idx];
+          data[p4 + 1] = paperBaseG[idx];
+          data[p4 + 2] = paperBaseB[idx];
+          data[p4 + 3] = 255;
+        } else {
+          const wetDarken = 1.0 - solventWet[idx] * 0.045;
+          const tR = Math.exp(-aR) * wetDarken;
+          const tG = Math.exp(-aG) * wetDarken;
+          const tB = Math.exp(-aB) * wetDarken;
+
+          data[p4] = Math.min(255, paperBaseR[idx] * tR);
+          data[p4 + 1] = Math.min(255, paperBaseG[idx] * tG);
+          data[p4 + 2] = Math.min(255, paperBaseB[idx] * tB);
+          data[p4 + 3] = 255;
+        }
+      }
+    }
+
+    inkCtx.putImageData(inkImageData, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+
+    dirtyMinX = w;
+    dirtyMinY = h;
+    dirtyMaxX = 0;
+    dirtyMaxY = 0;
+  }
+
+  // ============================================================================
+  // 6. STROKE INTERPOLATION & WACOM STYLUS KINEMATICS
+  // ============================================================================
+  function getActiveMarker() {
+    return MARKER_PALETTE.find(m => m.code === STATE.activeMarkerCode) || MARKER_PALETTE[4];
+  }
+
+  function computeNibGeometry(pressure, tiltX, tiltY, twist, moveAngleRad) {
+    const base = STATE.nibSize;
+    const tool = STATE.tool;
+
+    if (tool === 'fineliner') {
+      return { rx: 1.35, ry: 1.35, angle: 0 };
+    }
+
+    if (tool === 'mechpencil') {
+      const is05 = STATE.mechLeadGrade === '0.5 2B';
+      const baseRadius = is05 ? 1.05 : 0.68;
+      const r = baseRadius * (0.85 + 0.32 * pressure);
+      return { rx: r, ry: r, angle: 0 };
+    }
+
+    if (tool === 'pencil') {
+      const tiltMag = Math.min(1.0, Math.hypot(tiltX, tiltY) / 62.0);
+      const sideShadeFactor = Math.max(0, (tiltMag - 0.22) / 0.78);
+      const pointRadius = 0.95 + Math.pow(pressure, 0.9) * 1.35;
+      const broadLength = pointRadius + Math.pow(sideShadeFactor, 1.35) * (base * 1.45) * (0.65 + 0.5 * pressure);
+      const broadWidth = pointRadius + Math.pow(sideShadeFactor, 1.6) * (base * 0.42);
+      const angle = tiltMag > 0.15 ? Math.atan2(tiltY, tiltX) : (STATE.chiselAngleDeg * Math.PI) / 180;
+      STATE.effectiveNibAngleRad = angle;
+      return {
+        rx: broadLength,
+        ry: broadWidth,
+        angle,
+        sideShadeFactor
+      };
+    }
+
+    if (tool === 'fude') {
+      const tiltMag = Math.min(1.0, Math.hypot(tiltX, tiltY) / 65.0);
+      const hairline = 0.65;
+      const maxSwell = base * 1.32;
+      const r = hairline + Math.pow(pressure, 1.65) * (maxSwell - hairline);
+      const rx = r * (1.0 + tiltMag * 0.38);
+      const ry = r * (1.0 - tiltMag * 0.08);
+      const angle = tiltMag > 0.18 ? Math.atan2(tiltY, tiltX) : moveAngleRad;
+      STATE.effectiveNibAngleRad = angle;
+      return { rx, ry, angle };
+    }
+
+    if (tool === 'eraser') {
+      const r = Math.max(4, base * (0.4 + 0.8 * pressure));
+      return { rx: r, ry: r, angle: 0 };
+    }
+
+    const tiltMag = Math.min(1.0, Math.hypot(tiltX, tiltY) / 65.0);
+    let angleRad = (STATE.chiselAngleDeg * Math.PI) / 180;
+
+    if (twist && twist !== 0) {
+      angleRad = (twist * Math.PI) / 180;
+    } else if (tiltMag > 0.18) {
+      const azimuth = Math.atan2(tiltY, tiltX);
+      angleRad = azimuth;
+    }
+
+    STATE.effectiveNibAngleRad = angleRad;
+
+    if (tool === 'chisel') {
+      const broadWidth = base * (0.85 + 0.35 * pressure) * (1.0 + tiltMag * 0.35);
+      const chiselEdge = Math.max(1.4, base * 0.22 * (0.6 + 0.7 * pressure));
+      return { rx: broadWidth, ry: chiselEdge, angle: angleRad };
+    }
+
+    const minTip = 1.2;
+    const maxBelly = base * 1.15;
+    const radius = minTip + Math.pow(pressure, 1.25) * (maxBelly - minTip);
+
+    const rx = radius * (1.0 + tiltMag * 0.45);
+    const ry = radius * (1.0 - tiltMag * 0.12);
+
+    return {
+      rx,
+      ry,
+      angle: tiltMag > 0.15 ? angleRad : moveAngleRad
+    };
+  }
+
+  function drawFinelinerSegment(x0, y0, x1, y1, p0, p1) {
+    linerCtx.save();
+    linerCtx.lineCap = 'round';
+    linerCtx.lineJoin = 'round';
+    linerCtx.strokeStyle = '#18181B';
+    const avgP = (p0 + p1) * 0.5;
+    linerCtx.lineWidth = 1.1 + avgP * 1.2;
+    linerCtx.beginPath();
+    linerCtx.moveTo(x0, y0);
+    linerCtx.lineTo(x1, y1);
+    linerCtx.stroke();
+    linerCtx.restore();
+  }
+
+  function drawGraphitePencilSegment(x0, y0, p0, x1, y1, p1, tiltX, tiltY, twist) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    const moveAngle = dist > 0.01 ? Math.atan2(dy, dx) : STATE.effectiveNibAngleRad;
+    const geomEnd = computeNibGeometry(p1, tiltX, tiltY, twist, moveAngle);
+
+    const stepSize = Math.max(0.75, Math.min(geomEnd.rx, geomEnd.ry) * 0.35);
+    const steps = Math.max(1, Math.ceil(dist / stepSize));
+
+    graphiteCtx.save();
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const ix = x0 + dx * t;
+      const iy = y0 + dy * t;
+      const ip = p0 + (p1 - p0) * t;
+      const geom = computeNibGeometry(ip, tiltX, tiltY, twist, moveAngle);
+      const sideFactor = geom.sideShadeFactor || 0;
+
+      const baseAlpha = sideFactor > 0.15
+        ? (0.045 + 0.16 * Math.pow(ip, 1.15)) * (1.0 - sideFactor * 0.38)
+        : (0.14 + 0.42 * Math.pow(ip, 1.1));
+
+      graphiteCtx.save();
+      graphiteCtx.translate(ix, iy);
+      graphiteCtx.rotate(geom.angle);
+      graphiteCtx.globalAlpha = Math.min(0.85, baseAlpha);
+
+      graphiteCtx.fillStyle = toothPattern || '#3B3D40';
+      graphiteCtx.beginPath();
+      graphiteCtx.ellipse(0, 0, geom.rx, geom.ry, 0, 0, Math.PI * 2);
+      graphiteCtx.fill();
+
+      if (ip > 0.65 && sideFactor < 0.25) {
+        graphiteCtx.globalAlpha = (ip - 0.65) * 0.35;
+        graphiteCtx.fillStyle = '#26282B';
+        graphiteCtx.beginPath();
+        graphiteCtx.ellipse(0, 0, geom.rx * 0.55, geom.ry * 0.55, 0, 0, Math.PI * 2);
+        graphiteCtx.fill();
+      }
+      graphiteCtx.restore();
+    }
+    graphiteCtx.restore();
+  }
+
+  function drawMechanicalPencilSegment(x0, y0, p0, x1, y1, p1) {
+    const is05 = STATE.mechLeadGrade === '0.5 2B';
+    const avgP = (p0 + p1) * 0.5;
+    const lineWidth = (is05 ? 1.45 : 0.95) * (0.88 + 0.24 * avgP);
+
+    const baseOpacity = is05
+      ? (0.34 + 0.56 * Math.pow(avgP, 0.95))
+      : (0.24 + 0.52 * Math.pow(avgP, 1.05));
+
+    graphiteCtx.save();
+    graphiteCtx.lineCap = 'round';
+    graphiteCtx.lineJoin = 'round';
+    graphiteCtx.lineWidth = lineWidth;
+    graphiteCtx.globalAlpha = Math.min(0.92, baseOpacity);
+    graphiteCtx.strokeStyle = is05 ? '#2C2E33' : '#43464C';
+
+    graphiteCtx.beginPath();
+    graphiteCtx.moveTo(x0, y0);
+    graphiteCtx.lineTo(x1, y1);
+    graphiteCtx.stroke();
+    graphiteCtx.restore();
+  }
+
+  function drawFudeBrushSegment(x0, y0, p0, x1, y1, p1, tiltX, tiltY, twist, dtMs) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    const moveAngle = dist > 0.01 ? Math.atan2(dy, dx) : STATE.effectiveNibAngleRad;
+    const velocity = dtMs > 0 ? dist / dtMs : 0;
+
+    const flickTaper = Math.max(0.28, 1.0 - Math.min(0.72, Math.max(0, (velocity - 1.3) * 0.24)));
+
+    const geomEnd = computeNibGeometry(p1 * flickTaper, tiltX, tiltY, twist, moveAngle);
+    const stepSize = Math.max(0.45, Math.min(geomEnd.rx, geomEnd.ry) * 0.22);
+    const steps = Math.max(1, Math.ceil(dist / stepSize));
+
+    linerCtx.save();
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const ix = x0 + dx * t;
+      const iy = y0 + dy * t;
+      const ip = (p0 + (p1 - p0) * t) * flickTaper;
+
+      if (velocity > 1.8) {
+        STATE.fudeInkLoad = Math.max(0.35, STATE.fudeInkLoad - (stepSize / 1400));
+      } else {
+        STATE.fudeInkLoad = Math.min(1.0, STATE.fudeInkLoad + 0.004);
+      }
+
+      const geom = computeNibGeometry(ip, tiltX, tiltY, twist, moveAngle);
+
+      linerCtx.save();
+      linerCtx.translate(ix, iy);
+      linerCtx.rotate(geom.angle);
+
+      linerCtx.fillStyle = '#0D0E11';
+
+      if (velocity > 2.2 && STATE.fudeInkLoad < 0.72 && geom.ry > 2.2) {
+        const bristles = 5;
+        for (let b = 0; b < bristles; b++) {
+          const frac = (b / (bristles - 1)) * 2 - 1;
+          const bristleAlpha = (b % 2 === 0 ? 0.85 : 0.35) * STATE.fudeInkLoad;
+          linerCtx.globalAlpha = bristleAlpha;
+          linerCtx.beginPath();
+          linerCtx.ellipse(0, frac * geom.ry * 0.72, geom.rx * 0.9, geom.ry * 0.22, 0, 0, Math.PI * 2);
+          linerCtx.fill();
+        }
+      } else {
+        linerCtx.globalAlpha = Math.min(1.0, 0.88 + ip * 0.12);
+        linerCtx.beginPath();
+        linerCtx.ellipse(0, 0, geom.rx, geom.ry, 0, 0, Math.PI * 2);
+        linerCtx.fill();
+      }
+
+      linerCtx.restore();
+    }
+    linerCtx.restore();
+  }
+
+  function eraseGraphiteSegment(x0, y0, p0, x1, y1, p1) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(dist / 3));
+
+    graphiteCtx.save();
+    graphiteCtx.globalCompositeOperation = 'destination-out';
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const ix = x0 + dx * t;
+      const iy = y0 + dy * t;
+      const ip = p0 + (p1 - p0) * t;
+      const r = Math.max(5, STATE.nibSize * (0.45 + 0.85 * ip));
+
+      const grad = graphiteCtx.createRadialGradient(ix, iy, r * 0.15, ix, iy, r);
+      grad.addColorStop(0, `rgba(0,0,0,${0.32 + 0.45 * ip})`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      graphiteCtx.fillStyle = grad;
+      graphiteCtx.beginPath();
+      graphiteCtx.arc(ix, iy, r, 0, Math.PI * 2);
+      graphiteCtx.fill();
+    }
+    graphiteCtx.restore();
+  }
+
+  function processStrokeSegment(x0, y0, p0, x1, y1, p1, tiltX, tiltY, twist, dtMs) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    const moveAngle = dist > 0.01 ? Math.atan2(dy, dx) : STATE.effectiveNibAngleRad;
+    const velocity = dtMs > 0 ? dist / dtMs : 0;
+
+    if (STATE.tool === 'fineliner') {
+      drawFinelinerSegment(x0, y0, x1, y1, p0, p1);
+      return;
+    }
+
+    if (STATE.tool === 'pencil') {
+      drawGraphitePencilSegment(x0, y0, p0, x1, y1, p1, tiltX, tiltY, twist);
+      return;
+    }
+
+    if (STATE.tool === 'mechpencil') {
+      drawMechanicalPencilSegment(x0, y0, p0, x1, y1, p1);
+      return;
+    }
+
+    if (STATE.tool === 'fude') {
+      drawFudeBrushSegment(x0, y0, p0, x1, y1, p1, tiltX, tiltY, twist, dtMs);
+      return;
+    }
+
+    const marker = getActiveMarker();
+    const isBlender = STATE.tool === 'blender' || marker.isBlender;
+    const isEraser = STATE.tool === 'eraser';
+
+    if (isEraser) {
+      eraseGraphiteSegment(x0, y0, p0, x1, y1, p1);
+    }
+
+    const geomEnd = computeNibGeometry(p1, tiltX, tiltY, twist, moveAngle);
+    const stepSize = Math.max(0.85, Math.min(geomEnd.rx, geomEnd.ry) * 0.28);
+    const steps = Math.max(1, Math.ceil(dist / stepSize));
+
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const ix = x0 + dx * t;
+      const iy = y0 + dy * t;
+      const ip = p0 + (p1 - p0) * t;
+
+      const geom = computeNibGeometry(ip, tiltX, tiltY, twist, moveAngle);
+
+      if (!isBlender && !isEraser) {
+        const drain = (stepSize / 1600) * (0.4 + velocity * 0.5);
+        STATE.reservoir = Math.max(0.12, STATE.reservoir - drain);
+      }
+
+      depositMarkerDab(ix, iy, geom.rx, geom.ry, geom.angle, ip, velocity, marker, isBlender, isEraser);
+    }
+
+    updateReservoirUI();
+  }
+
+  // ============================================================================
+  // 7. LIVE NIB CURSOR & TELEMETRY OVERLAY
+  // ============================================================================
+  function renderNibOverlay(canvasX, canvasY) {
+    overlayCtx.clearRect(0, 0, STATE.width, STATE.height);
+    if (canvasX < 0 || canvasY < 0 || canvasX > STATE.width || canvasY > STATE.height) return;
+
+    const p = STATE.isDrawing ? STATE.livePressure : 0.45;
+    const geom = computeNibGeometry(p, STATE.liveTiltX, STATE.liveTiltY, STATE.liveTwist, STATE.effectiveNibAngleRad);
+
+    overlayCtx.save();
+    overlayCtx.translate(canvasX, canvasY);
+    overlayCtx.rotate(geom.angle);
+
+    overlayCtx.strokeStyle = 'rgba(20, 20, 22, 0.65)';
+    overlayCtx.lineWidth = 1.25 / STATE.zoom;
+    overlayCtx.beginPath();
+
+    if (STATE.tool === 'chisel') {
+      overlayCtx.roundRect(-geom.rx, -geom.ry, geom.rx * 2, geom.ry * 2, 2);
+    } else {
+      overlayCtx.ellipse(0, 0, geom.rx, geom.ry, 0, 0, Math.PI * 2);
+    }
+    overlayCtx.stroke();
+
+    overlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    overlayCtx.lineWidth = 0.75 / STATE.zoom;
+    overlayCtx.stroke();
+
+    overlayCtx.restore();
+  }
+
+  // ============================================================================
+  // 7B. BARE-BONES ANIMATION TIMELINE & ONION SKIN SYSTEM
+  // ============================================================================
+  function captureCurrentFrameSnapshot() {
+    return {
+      dyeR: new Float32Array(dyeR),
+      dyeG: new Float32Array(dyeG),
+      dyeB: new Float32Array(dyeB),
+      graphiteData: graphiteCtx.getImageData(0, 0, STATE.width, STATE.height),
+      linerData: linerCtx.getImageData(0, 0, STATE.width, STATE.height),
+      thumbDataUrl: buildCompositeThumbnailDataUrl()
+    };
+  }
+
+  function buildCompositeThumbnailDataUrl() {
+    const thumb = document.createElement('canvas');
+    thumb.width = 96;
+    thumb.height = 68;
+    const tCtx = thumb.getContext('2d');
+    tCtx.drawImage(inkCanvas, 0, 0, thumb.width, thumb.height);
+    tCtx.drawImage(graphiteCanvas, 0, 0, thumb.width, thumb.height);
+    tCtx.drawImage(linerCanvas, 0, 0, thumb.width, thumb.height);
+    return thumb.toDataURL('image/jpeg', 0.65);
+  }
+
+  function syncActiveFrameFromCanvas() {
+    if (!STATE.animFrames.length) return;
+    const idx = Math.max(0, Math.min(STATE.animFrames.length - 1, STATE.activeFrameIndex));
+    STATE.animFrames[idx] = captureCurrentFrameSnapshot();
+  }
+
+  function loadAnimationFrame(index) {
+    if (!STATE.animFrames.length) return;
+    const clamped = Math.max(0, Math.min(STATE.animFrames.length - 1, index));
+    STATE.activeFrameIndex = clamped;
+    const frame = STATE.animFrames[clamped];
+
+    dyeR.set(frame.dyeR);
+    dyeG.set(frame.dyeG);
+    dyeB.set(frame.dyeB);
+    solventWet.fill(0);
+    hasActiveWetness = false;
+
+    graphiteCtx.putImageData(frame.graphiteData, 0, 0);
+    linerCtx.putImageData(frame.linerData, 0, 0);
+
+    markDirty(0, 0, STATE.width - 1, STATE.height - 1);
+    renderInkBufferToCanvas();
+    renderOnionSkinOverlay();
+    renderAnimationStripUI();
+  }
+
+  function renderOnionSkinOverlay() {
+    onionCtx.clearRect(0, 0, STATE.width, STATE.height);
+    if (!STATE.animOpen || !STATE.onionSkinEnabled || STATE.isPlayingAnim) return;
+    if (STATE.activeFrameIndex <= 0 || !STATE.animFrames[STATE.activeFrameIndex - 1]) return;
+
+    const prevFrame = STATE.animFrames[STATE.activeFrameIndex - 1];
+    const w = STATE.width;
+    const h = STATE.height;
+
+    onionScratchCtx.clearRect(0, 0, w, h);
+
+    // 1. Extract non-paper alcohol marker dye strokes from previous frame using Beer-Lambert transmittance
+    let hasMarkerStrokes = false;
+    if (prevFrame.dyeR && prevFrame.dyeG && prevFrame.dyeB) {
+      const dyeImg = onionLayerScratchCtx.createImageData(w, h);
+      const dData = dyeImg.data;
+      const pR = prevFrame.dyeR;
+      const pG = prevFrame.dyeG;
+      const pB = prevFrame.dyeB;
+
+      for (let i = 0; i < PIXEL_COUNT; i++) {
+        const aR = pR[i];
+        const aG = pG[i];
+        const aB = pB[i];
+        const maxAbs = Math.max(aR, aG, aB);
+        if (maxAbs > 0.008) {
+          hasMarkerStrokes = true;
+          const p4 = i * 4;
+          const rVal = Math.max(0, Math.min(255, Math.round(Math.exp(-aR) * 255)));
+          const gVal = Math.max(0, Math.min(255, Math.round(Math.exp(-aG) * 255)));
+          const bVal = Math.max(0, Math.min(255, Math.round(Math.exp(-aB) * 255)));
+          const inkStrength = Math.min(1, maxAbs / 1.15);
+          dData[p4] = rVal;
+          dData[p4 + 1] = gVal;
+          dData[p4 + 2] = bVal;
+          dData[p4 + 3] = Math.max(36, Math.round(inkStrength * 235));
+        }
+      }
+
+      if (hasMarkerStrokes) {
+        onionLayerScratchCtx.putImageData(dyeImg, 0, 0);
+        onionScratchCtx.drawImage(onionLayerScratchCanvas, 0, 0);
+      }
+    }
+
+    // 2. Composite graphite strokes from previous frame
+    if (prevFrame.graphiteData) {
+      onionLayerScratchCtx.clearRect(0, 0, w, h);
+      onionLayerScratchCtx.putImageData(prevFrame.graphiteData, 0, 0);
+      onionScratchCtx.drawImage(onionLayerScratchCanvas, 0, 0);
+    }
+
+    // 3. Composite fude / fineliner ink strokes from previous frame
+    if (prevFrame.linerData) {
+      onionLayerScratchCtx.clearRect(0, 0, w, h);
+      onionLayerScratchCtx.putImageData(prevFrame.linerData, 0, 0);
+      onionScratchCtx.drawImage(onionLayerScratchCanvas, 0, 0);
+    }
+
+    // Draw ghosted previous frame with a subtle cyan onion-skin tint so it stands out on Bristol paper
+    onionCtx.save();
+    onionCtx.globalAlpha = 0.36;
+    onionCtx.drawImage(onionScratchCanvas, 0, 0);
+    onionCtx.globalCompositeOperation = 'source-atop';
+    onionCtx.fillStyle = '#0EA5E9';
+    onionCtx.fillRect(0, 0, w, h);
+    onionCtx.restore();
+  }
+
+  function renderAnimationStripUI() {
+    const strip = document.getElementById('anim-frames-strip');
+    const counter = document.getElementById('anim-frame-counter');
+    if (!strip || !counter) return;
+
+    counter.textContent = `Frame ${STATE.activeFrameIndex + 1} / ${STATE.animFrames.length}`;
+    strip.innerHTML = '';
+
+    STATE.animFrames.forEach((frame, idx) => {
+      const isCurrent = idx === STATE.activeFrameIndex;
+      const card = document.createElement('button');
+      card.className = `relative flex flex-col items-center w-20 h-16 rounded-xl overflow-hidden border shrink-0 transition ${
+        isCurrent ? 'border-cyan-400 ring-2 ring-cyan-500/40' : 'border-[#34343E] opacity-75 hover:opacity-100'
+      }`;
+      card.onclick = () => {
+        if (STATE.isPlayingAnim) return;
+        syncActiveFrameFromCanvas();
+        loadAnimationFrame(idx);
+      };
+
+      card.innerHTML = `
+        <img src="${frame.thumbDataUrl}" alt="Frame ${idx + 1}" class="w-full h-full object-cover bg-[#FAF8F2]" />
+        <span class="absolute bottom-1 left-1 px-1.5 py-0.2 rounded bg-black/70 text-[10px] font-mono text-white">${idx + 1}</span>
+      `;
+      strip.appendChild(card);
+    });
+  }
+
+  function addAnimationFrame(duplicateCurrent = false) {
+    syncActiveFrameFromCanvas();
+    const base = duplicateCurrent
+      ? captureCurrentFrameSnapshot()
+      : {
+          dyeR: new Float32Array(dyeR),
+          dyeG: new Float32Array(dyeG),
+          dyeB: new Float32Array(dyeB),
+          graphiteData: graphiteCtx.getImageData(0, 0, STATE.width, STATE.height),
+          linerData: linerCtx.getImageData(0, 0, STATE.width, STATE.height),
+          thumbDataUrl: buildCompositeThumbnailDataUrl()
+        };
+
+    if (!duplicateCurrent) {
+      // New blank frame starting with clean paper
+      const blankGraphite = graphiteCtx.createImageData(STATE.width, STATE.height);
+      const blankLiner = linerCtx.createImageData(STATE.width, STATE.height);
+      const blankFrame = {
+        dyeR: new Float32Array(PIXEL_COUNT),
+        dyeG: new Float32Array(PIXEL_COUNT),
+        dyeB: new Float32Array(PIXEL_COUNT),
+        graphiteData: blankGraphite,
+        linerData: blankLiner,
+        thumbDataUrl: ''
+      };
+      STATE.animFrames.splice(STATE.activeFrameIndex + 1, 0, blankFrame);
+      STATE.activeFrameIndex += 1;
+      dyeR.fill(0);
+      dyeG.fill(0);
+      dyeB.fill(0);
+      graphiteCtx.clearRect(0, 0, STATE.width, STATE.height);
+      linerCtx.clearRect(0, 0, STATE.width, STATE.height);
+      markDirty(0, 0, STATE.width - 1, STATE.height - 1);
+      renderInkBufferToCanvas();
+      STATE.animFrames[STATE.activeFrameIndex].thumbDataUrl = buildCompositeThumbnailDataUrl();
+    } else {
+      STATE.animFrames.splice(STATE.activeFrameIndex + 1, 0, base);
+      STATE.activeFrameIndex += 1;
+    }
+
+    renderOnionSkinOverlay();
+    renderAnimationStripUI();
+    showToast(`Added Frame ${STATE.activeFrameIndex + 1}`);
+  }
+
+  function deleteAnimationFrame() {
+    if (STATE.animFrames.length <= 1) {
+      showToast('At least one frame is required');
+      return;
+    }
+    STATE.animFrames.splice(STATE.activeFrameIndex, 1);
+    const nextIdx = Math.min(STATE.activeFrameIndex, STATE.animFrames.length - 1);
+    loadAnimationFrame(nextIdx);
+    showToast('Deleted frame');
+  }
+
+  // ============================================================================
+  // 7C. ACTION RECORDER, PLAYBACK & YOUTUBE VIDEO EXPORT
+  // ============================================================================
+  function getTotalRecordedDurationMs() {
+    if (!STATE.recordedEvents.length) return 0;
+    return STATE.recordedEvents[STATE.recordedEvents.length - 1].t;
+  }
+
+  function recordActionEvent(type, payload = {}) {
+    if (!STATE.isRecording || STATE.isPlayingActions) return;
+    STATE.recordedEvents.push({
+      t: Math.max(0, performance.now() - STATE.recordStartTime),
+      type,
+      ...payload
+    });
+    updateRecorderUI();
+  }
+
+  function startRecordingActions() {
+    STATE.isPlayingActions = false;
+    STATE.isRecording = true;
+    STATE.recordStartTime = performance.now();
+    STATE.recordedEvents = [{
+      t: 0,
+      type: 'init-state',
+      tool: STATE.tool,
+      markerCode: STATE.activeMarkerCode,
+      nibSize: STATE.nibSize,
+      chiselAngleDeg: STATE.chiselAngleDeg,
+      mechLeadGrade: STATE.mechLeadGrade
+    }];
+    updateRecorderUI();
+    showToast('Recording actions…');
+  }
+
+  function stopRecordingActions() {
+    if (!STATE.isRecording) return;
+    STATE.isRecording = false;
+    updateRecorderUI();
+    showToast(`Recorded ${STATE.recordedEvents.length} actions`);
+  }
+
+  function resetCanvasForPlayback() {
+    dyeR.fill(0);
+    dyeG.fill(0);
+    dyeB.fill(0);
+    solventWet.fill(0);
+    hasActiveWetness = false;
+    graphiteCtx.clearRect(0, 0, STATE.width, STATE.height);
+    linerCtx.clearRect(0, 0, STATE.width, STATE.height);
+    markDirty(0, 0, STATE.width - 1, STATE.height - 1);
+    renderInkBufferToCanvas();
+    renderOnionSkinOverlay();
+    renderAnimationStripUI();
+  }
+
+  function toggleActionPlayback() {
+    if (!STATE.recordedEvents.length) return;
+    if (STATE.isPlayingActions) {
+      STATE.isPlayingActions = false;
+      updateRecorderUI();
+      return;
+    }
+
+    if (STATE.isRecording) stopRecordingActions();
+
+    resetCanvasForPlayback();
+    STATE.isPlayingActions = true;
+    STATE.playbackCursorMs = 0;
+    STATE.playbackEventIndex = 0;
+    STATE.lastAnimTickTime = performance.now();
+    updateRecorderUI();
+  }
+
+  function applyRecordedEvent(ev) {
+    switch (ev.type) {
+      case 'init-state':
+      case 'tool':
+        if (ev.markerCode) selectMarker(ev.markerCode);
+        if (typeof ev.nibSize === 'number') updateNibSize(ev.nibSize);
+        if (typeof ev.chiselAngleDeg === 'number') {
+          STATE.chiselAngleDeg = ev.chiselAngleDeg;
+          STATE.effectiveNibAngleRad = (STATE.chiselAngleDeg * Math.PI) / 180;
+        }
+        if (ev.mechLeadGrade) STATE.mechLeadGrade = ev.mechLeadGrade;
+        if (ev.tool) setTool(ev.tool);
+        break;
+      case 'stroke-start':
+        STATE.isDrawing = true;
+        STATE.fudeInkLoad = 1.0;
+        STATE.lastX = ev.x;
+        STATE.lastY = ev.y;
+        STATE.lastPressure = ev.pressure;
+        STATE.livePressure = ev.pressure;
+        STATE.liveTiltX = ev.tiltX || 0;
+        STATE.liveTiltY = ev.tiltY || 0;
+        STATE.liveTwist = ev.twist || 0;
+        processStrokeSegment(ev.x, ev.y, ev.pressure, ev.x + 0.01, ev.y + 0.01, ev.pressure, STATE.liveTiltX, STATE.liveTiltY, STATE.liveTwist, 16);
+        renderNibOverlay(ev.x, ev.y);
+        break;
+      case 'stroke-move':
+        processStrokeSegment(
+          STATE.lastX, STATE.lastY, STATE.lastPressure,
+          ev.x, ev.y, ev.pressure,
+          ev.tiltX || 0, ev.tiltY || 0, ev.twist || 0,
+          Math.max(1, ev.dt || 16)
+        );
+        STATE.lastX = ev.x;
+        STATE.lastY = ev.y;
+        STATE.lastPressure = ev.pressure;
+        STATE.livePressure = ev.pressure;
+        STATE.liveTiltX = ev.tiltX || 0;
+        STATE.liveTiltY = ev.tiltY || 0;
+        STATE.liveTwist = ev.twist || 0;
+        renderNibOverlay(ev.x, ev.y);
+        break;
+      case 'stroke-end':
+        STATE.isDrawing = false;
+        overlayCtx.clearRect(0, 0, STATE.width, STATE.height);
+        break;
+    }
+  }
+
+  function stepActionPlayback(now) {
+    if (!STATE.isPlayingActions) return;
+    const dtReal = Math.min(80, now - STATE.lastAnimTickTime);
+    STATE.lastAnimTickTime = now;
+    STATE.playbackCursorMs += dtReal * STATE.playbackSpeed;
+
+    while (
+      STATE.playbackEventIndex < STATE.recordedEvents.length &&
+      STATE.recordedEvents[STATE.playbackEventIndex].t <= STATE.playbackCursorMs
+    ) {
+      applyRecordedEvent(STATE.recordedEvents[STATE.playbackEventIndex]);
+      STATE.playbackEventIndex += 1;
+    }
+
+    const totalMs = getTotalRecordedDurationMs();
+    if (STATE.playbackEventIndex >= STATE.recordedEvents.length || STATE.playbackCursorMs >= totalMs) {
+      STATE.isPlayingActions = false;
+      STATE.isDrawing = false;
+      overlayCtx.clearRect(0, 0, STATE.width, STATE.height);
+      saveHistorySnapshot();
+      updateRecorderUI();
+      return;
+    }
+
+    updateRecorderUI();
+  }
+
+  function updateRecorderUI() {
+    const hasEvents = STATE.recordedEvents.length > 0;
+    const hasAnimFrames = STATE.animFrames.length > 0;
+    const totalSec = (getTotalRecordedDurationMs() / 1000).toFixed(1);
+    const curSec = (STATE.playbackCursorMs / 1000).toFixed(1);
+
+    const recLabel = document.getElementById('btn-rec-label');
+    const playBtn = document.getElementById('btn-rec-play');
+    const playLabel = document.getElementById('btn-rec-play-label');
+    const playIcon = document.getElementById('btn-rec-play-icon');
+    const clearBtn = document.getElementById('btn-rec-clear');
+    const exportBtn = document.getElementById('btn-export-video');
+    const animExportBtn = document.getElementById('btn-anim-export-video');
+    const sourceSelect = document.getElementById('video-source-select');
+    const hintEl = document.getElementById('video-source-hint');
+    const countEl = document.getElementById('rec-event-count');
+    const timeEl = document.getElementById('rec-time-readout');
+    const scrubber = document.getElementById('rec-scrubber');
+    const badge = document.getElementById('rec-status-badge');
+    const headerDot = document.getElementById('rec-header-dot');
+
+    if (sourceSelect && sourceSelect.value !== STATE.videoSourceMode) {
+      sourceSelect.value = STATE.videoSourceMode;
+    }
+
+    if (recLabel) recLabel.textContent = STATE.isRecording ? 'Stop' : 'Record';
+    if (badge) badge.className = `w-2.5 h-2.5 rounded-full ${STATE.isRecording ? 'bg-rose-500 animate-ping' : STATE.isPlayingActions ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`;
+    if (headerDot) headerDot.className = `w-2 h-2 rounded-full ${STATE.isRecording ? 'bg-rose-400 animate-ping' : 'bg-rose-500'}`;
+
+    if (playBtn) playBtn.disabled = !hasEvents || STATE.isRecording || STATE.isExportingVideo;
+    if (playLabel) playLabel.textContent = STATE.isPlayingActions ? 'Pause' : 'Play';
+    if (playIcon) playIcon.textContent = STATE.isPlayingActions ? '❚❚' : '▶';
+    if (clearBtn) clearBtn.disabled = !hasEvents || STATE.isRecording || STATE.isPlayingActions || STATE.isExportingVideo;
+
+    const canExportBySource =
+      STATE.videoSourceMode === 'actions'
+        ? hasEvents
+        : STATE.videoSourceMode === 'animation'
+          ? hasAnimFrames
+          : (hasEvents || hasAnimFrames);
+
+    if (exportBtn) exportBtn.disabled = !canExportBySource || STATE.isRecording || STATE.isExportingVideo;
+    if (animExportBtn) animExportBtn.disabled = !hasAnimFrames || STATE.isRecording || STATE.isExportingVideo;
+
+    if (hintEl) {
+      if (STATE.videoSourceMode === 'actions') {
+        hintEl.textContent = hasEvents
+          ? `Ready to export ${STATE.recordedEvents.length} recorded drawing actions.`
+          : 'Record drawing strokes first to export an action video.';
+      } else if (STATE.videoSourceMode === 'animation') {
+        hintEl.textContent = `Ready to export ${STATE.animFrames.length} animation frame(s) at ${STATE.animFps} FPS.`;
+      } else {
+        hintEl.textContent = hasEvents
+          ? `Auto-selected recorded actions (${STATE.recordedEvents.length} events).`
+          : `Auto-selected animation timeline (${STATE.animFrames.length} frame(s)).`;
+      }
+    }
+
+    if (countEl) countEl.textContent = `${STATE.recordedEvents.length} actions`;
+    if (timeEl) timeEl.textContent = `${STATE.isPlayingActions ? curSec : totalSec}s / ${totalSec}s`;
+
+    if (scrubber) {
+      const totalMs = Math.max(1, getTotalRecordedDurationMs());
+      scrubber.disabled = !hasEvents || STATE.isRecording || STATE.isPlayingActions;
+      scrubber.value = String(Math.round((STATE.playbackCursorMs / totalMs) * 1000));
+    }
+  }
+
+  async function exportVideoForYouTube(forcedSourceMode = null) {
+    if (STATE.isExportingVideo) return;
+    if (typeof MediaRecorder === 'undefined') {
+      showToast('Video recording is not supported in this browser');
+      return;
+    }
+
+    const mode = forcedSourceMode || STATE.videoSourceMode;
+    const hasEvents = STATE.recordedEvents.length > 0;
+    const hasAnimFrames = STATE.animFrames.length > 0;
+
+    let chosenSource = null;
+    if (mode === 'actions') {
+      if (!hasEvents) {
+        showToast('No recorded drawing actions to export');
+        return;
+      }
+      chosenSource = 'actions';
+    } else if (mode === 'animation') {
+      if (!hasAnimFrames) {
+        showToast('No animation frames to export');
+        return;
+      }
+      chosenSource = 'animation';
+    } else {
+      if (hasEvents) chosenSource = 'actions';
+      else if (hasAnimFrames) chosenSource = 'animation';
+    }
+
+    if (!chosenSource) {
+      showToast('Draw or create animation frames before exporting video');
+      return;
+    }
+
+    if (chosenSource === 'animation') {
+      syncActiveFrameFromCanvas();
+    }
+
+    const resSelect = document.getElementById('video-res-select');
+    const [outW, outH] = (resSelect ? resSelect.value : '1280x720').split('x').map(Number);
+
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = outW;
+    exportCanvas.height = outH;
+    const exCtx = exportCanvas.getContext('2d');
+
+    function drawFramedComposite() {
+      exCtx.fillStyle = '#141416';
+      exCtx.fillRect(0, 0, outW, outH);
+
+      const pad = 24;
+      const availW = outW - pad * 2;
+      const availH = outH - pad * 2;
+      const scale = Math.min(availW / STATE.width, availH / STATE.height);
+      const drawW = STATE.width * scale;
+      const drawH = STATE.height * scale;
+      const dx = (outW - drawW) * 0.5;
+      const dy = (outH - drawH) * 0.5;
+
+      exCtx.save();
+      exCtx.shadowColor = 'rgba(0,0,0,0.6)';
+      exCtx.shadowBlur = 24;
+      exCtx.drawImage(inkCanvas, dx, dy, drawW, drawH);
+      exCtx.drawImage(graphiteCanvas, dx, dy, drawW, drawH);
+      exCtx.drawImage(linerCanvas, dx, dy, drawW, drawH);
+      exCtx.restore();
+    }
+
+    const mimeCandidates = [
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm',
+      'video/mp4'
+    ];
+    const supportedMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+
+    const stream = exportCanvas.captureStream(30);
+    const recorder = supportedMime
+      ? new MediaRecorder(stream, { mimeType: supportedMime, videoBitsPerSecond: 6_000_000 })
+      : new MediaRecorder(stream);
+
+    const chunks = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+
+    STATE.isExportingVideo = true;
+    const statusEl = document.getElementById('video-export-status');
+    const btnLabel = document.getElementById('btn-export-video-label');
+    const animExportBtn = document.getElementById('btn-anim-export-video');
+    if (statusEl) {
+      statusEl.textContent = 'RENDERING…';
+      statusEl.className = 'font-mono text-[10px] text-amber-400';
+    }
+    if (btnLabel) btnLabel.textContent = 'Rendering…';
+    if (animExportBtn) animExportBtn.textContent = 'Rendering…';
+    updateRecorderUI();
+
+    const finishExport = () => {
+      const ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.rel = 'noopener';
+      a.href = url;
+      a.download = `atelier-${chosenSource}-${new Date().toISOString().slice(0, 10)}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+
+      STATE.isExportingVideo = false;
+      if (statusEl) {
+        statusEl.textContent = 'EXPORTED';
+        statusEl.className = 'font-mono text-[10px] text-emerald-400';
+      }
+      if (btnLabel) btnLabel.textContent = 'Export Video';
+      if (animExportBtn) animExportBtn.textContent = 'Export Video';
+      updateRecorderUI();
+      showToast(`Exported ${chosenSource} video (.${ext})`);
+    };
+
+    recorder.onstop = finishExport;
+    recorder.start(100);
+
+    if (chosenSource === 'actions') {
+      resetCanvasForPlayback();
+      drawFramedComposite();
+
+      const totalMs = Math.max(100, getTotalRecordedDurationMs());
+      const targetDurationMs = Math.min(25000, Math.max(3000, totalMs / Math.max(1, STATE.playbackSpeed)));
+      const timeScale = totalMs / targetDurationMs;
+
+      let evIdx = 0;
+      let simTimeMs = 0;
+      let lastWall = performance.now();
+
+      await new Promise((resolve) => {
+        function renderStep(now) {
+          const wallDt = Math.min(50, now - lastWall);
+          lastWall = now;
+          simTimeMs += wallDt * timeScale;
+
+          while (evIdx < STATE.recordedEvents.length && STATE.recordedEvents[evIdx].t <= simTimeMs) {
+            applyRecordedEvent(STATE.recordedEvents[evIdx]);
+            evIdx += 1;
+          }
+
+          stepFluidPhysics();
+          renderInkBufferToCanvas();
+          drawFramedComposite();
+
+          if (evIdx < STATE.recordedEvents.length) {
+            requestAnimationFrame(renderStep);
+          } else {
+            for (let k = 0; k < 8; k++) {
+              stepFluidPhysics();
+              renderInkBufferToCanvas();
+            }
+            drawFramedComposite();
+            setTimeout(resolve, 250);
+          }
+        }
+        requestAnimationFrame(renderStep);
+      });
+    } else if (chosenSource === 'animation') {
+      const savedFrameIndex = STATE.activeFrameIndex;
+      const frameDelayMs = Math.max(80, Math.round(1000 / Math.max(1, STATE.animFps)));
+      for (let i = 0; i < STATE.animFrames.length; i++) {
+        loadAnimationFrame(i);
+        drawFramedComposite();
+        await new Promise(r => setTimeout(r, frameDelayMs));
+      }
+      loadAnimationFrame(savedFrameIndex);
+    }
+
+    recorder.stop();
+  }
+
+  // ============================================================================
+  // 8. UNDO / REDO HISTORY SNAPSHOTS
+  // ============================================================================
+  function saveHistorySnapshot() {
+    if (STATE.historyIndex < STATE.history.length - 1) {
+      STATE.history = STATE.history.slice(0, STATE.historyIndex + 1);
+    }
+
+    const snapshot = {
+      dyeR: new Float32Array(dyeR),
+      dyeG: new Float32Array(dyeG),
+      dyeB: new Float32Array(dyeB),
+      graphiteData: graphiteCtx.getImageData(0, 0, STATE.width, STATE.height),
+      linerData: linerCtx.getImageData(0, 0, STATE.width, STATE.height)
+    };
+
+    STATE.history.push(snapshot);
+    if (STATE.history.length > STATE.maxHistory) {
+      STATE.history.shift();
+    }
+    STATE.historyIndex = STATE.history.length - 1;
+    updateHistoryButtons();
+  }
+
+  function restoreHistorySnapshot(index) {
+    if (index < 0 || index >= STATE.history.length) return;
+    const snap = STATE.history[index];
+
+    dyeR.set(snap.dyeR);
+    dyeG.set(snap.dyeG);
+    dyeB.set(snap.dyeB);
+    solventWet.fill(0);
+    hasActiveWetness = false;
+
+    if (snap.graphiteData) {
+      graphiteCtx.putImageData(snap.graphiteData, 0, 0);
+    }
+    linerCtx.putImageData(snap.linerData, 0, 0);
+
+    STATE.historyIndex = index;
+    markDirty(0, 0, STATE.width - 1, STATE.height - 1);
+    renderInkBufferToCanvas();
+    updateHistoryButtons();
+  }
+
+  function updateHistoryButtons() {
+    document.getElementById('btn-undo').disabled = STATE.historyIndex <= 0;
+    document.getElementById('btn-redo').disabled = STATE.historyIndex >= STATE.history.length - 1;
+  }
+
+  // ============================================================================
+  // 9. VIEWPORT COORDINATE MAPPING & ZOOM / PAN / ROTATE
+  // ============================================================================
+  function applyViewportTransform() {
+    wrapperEl.style.transform = `translate(${STATE.panX}px, ${STATE.panY}px) rotate(${STATE.rotationDeg}deg) scale(${STATE.zoom})`;
+    document.getElementById('zoom-readout').textContent = `${Math.round(STATE.zoom * 100)}%`;
+  }
+
+  function fitPaperToScreen() {
+    const vw = viewportEl.clientWidth;
+    const vh = viewportEl.clientHeight;
+    const scaleX = (vw - 120) / STATE.width;
+    const scaleY = (vh - 140) / STATE.height;
+    STATE.zoom = Math.max(0.25, Math.min(1.2, Math.min(scaleX, scaleY)));
+    STATE.panX = 0;
+    STATE.panY = -12;
+    STATE.rotationDeg = 0;
+    applyViewportTransform();
+  }
+
+  function clientToCanvasCoords(clientX, clientY) {
+    const rect = paperContainerEl.getBoundingClientRect();
+    const centerX = rect.left + rect.width * 0.5;
+    const centerY = rect.top + rect.height * 0.5;
+
+    const dx = clientX - centerX;
+    const dy = clientY - centerY;
+
+    const rad = (-STATE.rotationDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    const unrotX = dx * cos - dy * sin;
+    const unrotY = dx * sin + dy * cos;
+
+    const localX = unrotX / STATE.zoom + STATE.width * 0.5;
+    const localY = unrotY / STATE.zoom + STATE.height * 0.5;
+
+    return { x: localX, y: localY };
+  }
+
+  // ============================================================================
+  // 10. POINTER EVENTS (WACOM / STYLUS + MOUSE FALLBACK)
+  // ============================================================================
+  function updateTelemetryUI(e) {
+    const deviceEl = document.getElementById('telemetry-device');
+    const pressureEl = document.getElementById('telemetry-pressure');
+    const tiltEl = document.getElementById('telemetry-tilt');
+    const nibPreviewEl = document.getElementById('telemetry-nib-preview');
+    const dotEl = document.getElementById('telemetry-dot');
+
+    if (e && e.pointerType) {
+      STATE.pointerType = e.pointerType;
+    }
+
+    if (deviceEl) {
+      if (STATE.pointerType === 'pen') {
+        deviceEl.textContent = 'WACOM / STYLUS';
+      } else if (STATE.pointerType === 'touch') {
+        deviceEl.textContent = 'TOUCH INPUT';
+      } else {
+        deviceEl.textContent = 'MOUSE / TRACKPAD';
+      }
+    }
+
+    if (dotEl) {
+      dotEl.className = `w-2 h-2 rounded-full ${
+        STATE.pointerType === 'pen' ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400 animate-pulse'
+      }`;
+    }
+
+    const pct = Math.round(Math.max(0, Math.min(1, STATE.livePressure || 0)) * 100);
+    if (pressureEl) {
+      pressureEl.textContent = `${pct}%`;
+    }
+
+    const tx = Math.round(STATE.liveTiltX || 0);
+    const ty = Math.round(STATE.liveTiltY || 0);
+    if (tiltEl) {
+      tiltEl.textContent = `${tx}°, ${ty}°`;
+    }
+
+    if (nibPreviewEl) {
+      const deg = Math.round((STATE.effectiveNibAngleRad * 180) / Math.PI);
+      const scale = 0.65 + (pct / 100) * 0.7;
+      nibPreviewEl.style.transform = `rotate(${deg}deg) scale(${scale.toFixed(2)})`;
+      const activeMarker = getActiveMarker();
+      if (STATE.tool === 'pencil' || STATE.tool === 'mechpencil') {
+        nibPreviewEl.style.backgroundColor = '#A1A1AA';
+      } else if (STATE.tool === 'fude' || STATE.tool === 'fineliner') {
+        nibPreviewEl.style.backgroundColor = '#F4F4F6';
+      } else if (activeMarker) {
+        nibPreviewEl.style.backgroundColor = activeMarker.hex;
+      }
+    }
+  }
+
+  function extractStylusPressure(e, velocity = 0) {
+    if (e.pointerType === 'pen') {
+      return Math.max(0.02, Math.min(1.0, e.pressure));
+    }
+    if (e.buttons === 0 && !STATE.isDrawing) return 0.45;
+    const velFactor = Math.max(0.25, Math.min(0.92, 0.72 - velocity * 0.14));
+    return velFactor;
+  }
+
+  viewportEl.addEventListener('pointerdown', (e) => {
+    if (e.button === 1 || STATE.spacePressed) {
+      STATE.isPanning = true;
+      STATE.lastPanClientX = e.clientX;
+      STATE.lastPanClientY = e.clientY;
+      viewportEl.style.cursor = 'grabbing';
+      viewportEl.setPointerCapture(e.pointerId);
+      return;
+    }
+
+    if (e.button !== 0) return;
+
+    document.getElementById('popover-settings').classList.add('hidden');
+
+    const pt = clientToCanvasCoords(e.clientX, e.clientY);
+    if (pt.x < -20 || pt.y < -20 || pt.x > STATE.width + 20 || pt.y > STATE.height + 20) return;
+
+    viewportEl.setPointerCapture(e.pointerId);
+    STATE.isDrawing = true;
+    STATE.fudeInkLoad = 1.0;
+    STATE.lastX = pt.x;
+    STATE.lastY = pt.y;
+    STATE.lastTime = performance.now();
+
+    STATE.liveTiltX = e.tiltX || 0;
+    STATE.liveTiltY = e.tiltY || 0;
+    STATE.liveTwist = e.twist || 0;
+    STATE.livePressure = extractStylusPressure(e, 0);
+    STATE.lastPressure = STATE.livePressure;
+
+    updateTelemetryUI(e);
+
+    recordActionEvent('stroke-start', {
+      x: pt.x,
+      y: pt.y,
+      pressure: STATE.livePressure,
+      tiltX: STATE.liveTiltX,
+      tiltY: STATE.liveTiltY,
+      twist: STATE.liveTwist
+    });
+
+    processStrokeSegment(pt.x, pt.y, STATE.livePressure, pt.x + 0.01, pt.y + 0.01, STATE.livePressure, STATE.liveTiltX, STATE.liveTiltY, STATE.liveTwist, 16);
+    renderNibOverlay(pt.x, pt.y);
+  });
+
+  viewportEl.addEventListener('pointermove', (e) => {
+    if (STATE.isPanning) {
+      const dx = e.clientX - STATE.lastPanClientX;
+      const dy = e.clientY - STATE.lastPanClientY;
+      STATE.panX += dx;
+      STATE.panY += dy;
+      STATE.lastPanClientX = e.clientX;
+      STATE.lastPanClientY = e.clientY;
+      applyViewportTransform();
+      return;
+    }
+
+    const events = (typeof e.getCoalescedEvents === 'function' && STATE.isDrawing)
+      ? e.getCoalescedEvents()
+      : [e];
+
+    for (const ev of events) {
+      const pt = clientToCanvasCoords(ev.clientX, ev.clientY);
+      const now = performance.now();
+      const dt = Math.max(1, now - STATE.lastTime);
+
+      STATE.liveTiltX = ev.tiltX || 0;
+      STATE.liveTiltY = ev.tiltY || 0;
+      STATE.liveTwist = ev.twist || 0;
+
+      if (STATE.isDrawing) {
+        const dist = Math.hypot(pt.x - STATE.lastX, pt.y - STATE.lastY);
+        const vel = dist / dt;
+        const p = extractStylusPressure(ev, vel);
+        const smoothedP = STATE.lastPressure * 0.25 + p * 0.75;
+        STATE.livePressure = smoothedP;
+
+        recordActionEvent('stroke-move', {
+          x: pt.x,
+          y: pt.y,
+          pressure: smoothedP,
+          tiltX: STATE.liveTiltX,
+          tiltY: STATE.liveTiltY,
+          twist: STATE.liveTwist,
+          dt
+        });
+
+        processStrokeSegment(
+          STATE.lastX, STATE.lastY, STATE.lastPressure,
+          pt.x, pt.y, smoothedP,
+          STATE.liveTiltX, STATE.liveTiltY, STATE.liveTwist,
+          dt
+        );
+
+        STATE.lastX = pt.x;
+        STATE.lastY = pt.y;
+        STATE.lastPressure = smoothedP;
+        STATE.lastTime = now;
+      } else {
+        STATE.livePressure = ev.pointerType === 'pen' ? ev.pressure : 0.45;
+        computeNibGeometry(STATE.livePressure, STATE.liveTiltX, STATE.liveTiltY, STATE.liveTwist, STATE.effectiveNibAngleRad);
+      }
+
+      renderNibOverlay(pt.x, pt.y);
+    }
+
+    updateTelemetryUI(e);
+  });
+
+  function endPointerInteraction() {
+    if (STATE.isPanning) {
+      STATE.isPanning = false;
+      viewportEl.style.cursor = STATE.spacePressed ? 'grab' : 'crosshair';
+    }
+    if (STATE.isDrawing) {
+      STATE.isDrawing = false;
+      recordActionEvent('stroke-end');
+      syncActiveFrameFromCanvas();
+      renderOnionSkinOverlay();
+      renderAnimationStripUI();
+      saveHistorySnapshot();
+    }
+  }
+
+  viewportEl.addEventListener('pointerup', endPointerInteraction);
+  viewportEl.addEventListener('pointercancel', endPointerInteraction);
+  viewportEl.addEventListener('pointerleave', () => {
+    overlayCtx.clearRect(0, 0, STATE.width, STATE.height);
+  });
+
+  viewportEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.altKey || e.ctrlKey) {
+      STATE.rotationDeg = (STATE.rotationDeg + (e.deltaY > 0 ? 5 : -5)) % 360;
+      applyViewportTransform();
+      return;
+    }
+
+    const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+    const newZoom = Math.max(0.25, Math.min(3.5, STATE.zoom * zoomFactor));
+    STATE.zoom = newZoom;
+    applyViewportTransform();
+  }, { passive: false });
+
+  // ============================================================================
+  // 11. UI RENDERING: DESK TRAY & 100-COLOR MARKER DRAWER
+  // ============================================================================
+  function updateReservoirUI() {
+    const bar = document.getElementById('reservoir-bar');
+    if (!bar) return;
+    const pct = Math.round(STATE.reservoir * 100);
+    bar.style.width = `${pct}%`;
+    bar.className = `h-full transition-all duration-100 ${pct > 45 ? 'bg-emerald-400' : pct > 22 ? 'bg-amber-400' : 'bg-rose-400'}`;
+  }
+
+  function selectMarker(code) {
+    const marker = MARKER_PALETTE.find(m => m.code === code);
+    if (!marker) return;
+
+    STATE.activeMarkerCode = code;
+    STATE.reservoir = 1.0;
+    updateReservoirUI();
+
+    const nonMarkerTools = ['blender', 'eraser', 'fineliner', 'pencil', 'mechpencil', 'fude'];
+    if (marker.isBlender) {
+      setTool('blender');
+    } else if (nonMarkerTools.includes(STATE.tool)) {
+      setTool('brush');
+    }
+
+    if (!STATE.trayCodes.includes(code)) {
+      const replaceIdx = STATE.trayCodes[0] === '00' ? 1 : 0;
+      STATE.trayCodes.splice(replaceIdx, 1);
+      STATE.trayCodes.push(code);
+    }
+
+    document.getElementById('active-marker-dot').style.backgroundColor = marker.hex;
+    document.getElementById('active-marker-code').textContent = marker.code;
+    document.getElementById('active-marker-name').textContent = marker.name;
+
+    renderDeskTray();
+    renderMarkerDrawer();
+  }
+
+  function renderDeskTray() {
+    const container = document.getElementById('tray-markers-list');
+    container.innerHTML = '';
+
+    STATE.trayCodes.forEach(code => {
+      const m = MARKER_PALETTE.find(item => item.code === code);
+      if (!m) return;
+
+      const nonMarkerTools = ['fineliner', 'eraser', 'pencil', 'mechpencil', 'fude'];
+      const isActive = m.code === STATE.activeMarkerCode && !nonMarkerTools.includes(STATE.tool);
+      const isLight = isColorLight(m.hex);
+
+      const btn = document.createElement('button');
+      btn.className = `marker-barrel relative flex flex-col items-center justify-between w-10 sm:w-11 h-14 rounded-t-xl rounded-b-md border border-black/40 overflow-hidden shrink-0 ${isActive ? 'active' : 'opacity-90 hover:opacity-100'}`;
+      btn.style.backgroundColor = '#EAECEF';
+      btn.title = `${m.code} — ${m.name}`;
+      btn.onclick = () => selectMarker(m.code);
+
+      btn.innerHTML = `
+        <div class="w-full h-6 flex items-center justify-center border-b border-black/15 shadow-inner" style="background-color: ${m.hex};">
+          <span class="font-mono font-bold text-[10px] tracking-tight ${isLight ? 'text-zinc-900' : 'text-white'}">${m.code}</span>
+        </div>
+        <div class="w-full flex-1 bg-gradient-to-b from-[#F4F5F7] to-[#D6D9DF] flex flex-col items-center justify-center px-0.5">
+          <div class="w-5 h-[2px] rounded-full mb-1" style="background-color: ${m.hex};"></div>
+          <span class="text-[8px] font-mono text-zinc-600 font-semibold tracking-tighter truncate w-full text-center">${m.isBlender ? 'BLND' : m.code}</span>
+        </div>
+      `;
+
+      container.appendChild(btn);
+    });
+  }
+
+  function isColorLight(hex) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.62;
+  }
+
+  function renderFamilyFilters() {
+    const families = ['All', ...new Set(MARKER_PALETTE.map(m => m.family))];
+    const container = document.getElementById('family-filters');
+    container.innerHTML = '';
+
+    families.forEach(fam => {
+      const active = STATE.selectedFamily === fam;
+      const btn = document.createElement('button');
+      btn.textContent = fam;
+      btn.className = `px-2 py-0.5 rounded-md text-[10px] font-medium transition ${
+        active
+          ? 'bg-indigo-600 text-white'
+          : 'bg-[#25252D] text-zinc-400 hover:text-zinc-200 hover:bg-[#2F2F39]'
+      }`;
+      btn.onclick = () => {
+        STATE.selectedFamily = fam;
+        renderFamilyFilters();
+        renderMarkerDrawer();
+      };
+      container.appendChild(btn);
+    });
+  }
+
+  function renderMarkerDrawer() {
+    const container = document.getElementById('swatches-container');
+    const query = STATE.searchQuery.trim().toLowerCase();
+
+    const filtered = MARKER_PALETTE.filter(m => {
+      const matchesFam = STATE.selectedFamily === 'All' || m.family === STATE.selectedFamily;
+      const matchesQuery = !query || m.code.toLowerCase().includes(query) || m.name.toLowerCase().includes(query) || m.family.toLowerCase().includes(query);
+      return matchesFam && matchesQuery;
+    });
+
+    const grouped = {};
+    filtered.forEach(m => {
+      if (!grouped[m.family]) grouped[m.family] = [];
+      grouped[m.family].push(m);
+    });
+
+    container.innerHTML = '';
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="text-center text-xs text-zinc-500 py-8">No markers match "${STATE.searchQuery}"</div>`;
+      return;
+    }
+
+    Object.entries(grouped).forEach(([family, markers]) => {
+      const section = document.createElement('div');
+      section.className = 'space-y-1.5';
+
+      const header = document.createElement('div');
+      header.className = 'flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-zinc-400 px-0.5';
+      header.innerHTML = `<span>${family}</span><span class="font-mono text-zinc-500">${markers.length}</span>`;
+      section.appendChild(header);
+
+      const grid = document.createElement('div');
+      grid.className = 'grid grid-cols-4 gap-1.5';
+
+      markers.forEach(m => {
+        const isSelected = m.code === STATE.activeMarkerCode;
+        const light = isColorLight(m.hex);
+
+        const card = document.createElement('button');
+        card.className = `group flex flex-col rounded-lg overflow-hidden border transition text-left ${
+          isSelected
+            ? 'border-white ring-2 ring-indigo-500 scale-[1.02]'
+            : 'border-[#32323C] hover:border-zinc-400'
+        }`;
+        card.onclick = () => selectMarker(m.code);
+
+        card.innerHTML = `
+          <div class="h-8 w-full flex items-center justify-between px-1.5" style="background-color: ${m.hex};">
+            <span class="font-mono font-bold text-[10px] ${light ? 'text-zinc-900' : 'text-white'}">${m.code}</span>
+            ${isSelected ? `<span class="w-1.5 h-1.5 rounded-full ${light ? 'bg-zinc-900' : 'bg-white'}"></span>` : ''}
+          </div>
+          <div class="bg-[#23232A] px-1.5 py-1">
+            <div class="text-[9px] text-zinc-300 truncate leading-tight">${m.name}</div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      section.appendChild(grid);
+      container.appendChild(section);
+    });
+  }
+
+  // ============================================================================
+  // 12. TOOL & STUDIO CONTROLS WIRING
+  // ============================================================================
+  function setTool(toolName) {
+    STATE.tool = toolName;
+    if (toolName === 'blender') {
+      STATE.activeMarkerCode = '00';
+      document.getElementById('active-marker-dot').style.backgroundColor = '#F4F6F8';
+      document.getElementById('active-marker-code').textContent = '00';
+      document.getElementById('active-marker-name').textContent = 'Colorless Blender';
+    }
+
+    recordActionEvent('tool', {
+      tool: STATE.tool,
+      markerCode: STATE.activeMarkerCode,
+      nibSize: STATE.nibSize,
+      chiselAngleDeg: STATE.chiselAngleDeg,
+      mechLeadGrade: STATE.mechLeadGrade
+    });
+
+    const mechControl = document.getElementById('mech-lead-control');
+    if (mechControl) {
+      if (toolName === 'mechpencil') {
+        mechControl.classList.remove('hidden');
+        mechControl.classList.add('flex');
+      } else {
+        mechControl.classList.add('hidden');
+        mechControl.classList.remove('flex');
+      }
+    }
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      const isTarget = btn.dataset.tool === toolName;
+      if (isTarget) {
+        btn.classList.add('active', 'bg-zinc-100', 'text-zinc-900');
+        btn.classList.remove('text-zinc-400', 'hover:text-white', 'hover:bg-[#2A2A32]');
+      } else {
+        btn.classList.remove('active', 'bg-zinc-100', 'text-zinc-900');
+        btn.classList.add('text-zinc-400', 'hover:text-white', 'hover:bg-[#2A2A32]');
+      }
+    });
+
+    renderDeskTray();
+  }
+
+  function updateNibSize(newSize) {
+    STATE.nibSize = Math.max(4, Math.min(48, newSize));
+    document.getElementById('nib-size-label').textContent = STATE.nibSize;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast-notification');
+    el.textContent = msg;
+    el.classList.remove('opacity-0');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.add('opacity-0'), 2200);
+  }
+
+  function toggleDrawer(forceState) {
+    STATE.drawerOpen = typeof forceState === 'boolean' ? forceState : !STATE.drawerOpen;
+    const drawer = document.getElementById('marker-drawer');
+    if (STATE.drawerOpen) {
+      drawer.classList.remove('translate-x-full');
+    } else {
+      drawer.classList.add('translate-x-full');
+    }
+  }
+
+  // Tool buttons
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.addEventListener('click', () => setTool(btn.dataset.tool));
+  });
+
+  // Nib size & Chisel angle buttons
+  document.getElementById('btn-size-up').addEventListener('click', () => updateNibSize(STATE.nibSize + 2));
+  document.getElementById('btn-size-down').addEventListener('click', () => updateNibSize(STATE.nibSize - 2));
+
+  document.getElementById('btn-rotate-nib').addEventListener('click', () => {
+    STATE.chiselAngleDeg = ((STATE.chiselAngleDeg + 15 + 180) % 360) - 180;
+    STATE.effectiveNibAngleRad = (STATE.chiselAngleDeg * Math.PI) / 180;
+    document.getElementById('nib-dial-bar').style.transform = `rotate(${STATE.chiselAngleDeg}deg)`;
+    document.getElementById('nib-angle-label').textContent = `${STATE.chiselAngleDeg}°`;
+  });
+
+  // Mechanical Pencil Lead Grade Toggle (0.3 HB <-> 0.5 2B)
+  document.getElementById('btn-toggle-lead').addEventListener('click', (e) => {
+    STATE.mechLeadGrade = STATE.mechLeadGrade === '0.3 HB' ? '0.5 2B' : '0.3 HB';
+    e.target.textContent = STATE.mechLeadGrade;
+    showToast(`Mechanical Lead: ${STATE.mechLeadGrade}`);
+  });
+
+  // Undo / Redo / Clear
+  document.getElementById('btn-undo').addEventListener('click', () => restoreHistorySnapshot(STATE.historyIndex - 1));
+  document.getElementById('btn-redo').addEventListener('click', () => restoreHistorySnapshot(STATE.historyIndex + 1));
+
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    document.getElementById('confirm-modal').classList.remove('hidden');
+  });
+  document.getElementById('modal-cancel').addEventListener('click', () => {
+    document.getElementById('confirm-modal').classList.add('hidden');
+  });
+  document.getElementById('modal-confirm').addEventListener('click', () => {
+    dyeR.fill(0);
+    dyeG.fill(0);
+    dyeB.fill(0);
+    solventWet.fill(0);
+    hasActiveWetness = false;
+    graphiteCtx.clearRect(0, 0, STATE.width, STATE.height);
+    linerCtx.clearRect(0, 0, STATE.width, STATE.height);
+    markDirty(0, 0, STATE.width - 1, STATE.height - 1);
+    renderInkBufferToCanvas();
+    saveHistorySnapshot();
+    document.getElementById('confirm-modal').classList.add('hidden');
+    showToast('Cleared Bristol sheet');
+  });
+
+  // View & Zoom buttons
+  document.getElementById('btn-zoom-in').addEventListener('click', () => {
+    STATE.zoom = Math.min(3.5, STATE.zoom * 1.15);
+    applyViewportTransform();
+  });
+  document.getElementById('btn-zoom-out').addEventListener('click', () => {
+    STATE.zoom = Math.max(0.25, STATE.zoom * 0.85);
+    applyViewportTransform();
+  });
+  document.getElementById('btn-reset-view').addEventListener('click', fitPaperToScreen);
+
+  // Drawer & Tray buttons
+  document.getElementById('btn-toggle-drawer').addEventListener('click', () => toggleDrawer());
+  document.getElementById('btn-tray-more').addEventListener('click', () => toggleDrawer(true));
+  document.getElementById('btn-close-drawer').addEventListener('click', () => toggleDrawer(false));
+
+  // Action Recorder & YouTube Video Export Wiring
+  const recorderPanel = document.getElementById('recorder-panel');
+  document.getElementById('btn-toggle-recorder').addEventListener('click', () => {
+    STATE.recorderOpen = !STATE.recorderOpen;
+    recorderPanel.classList.toggle('hidden', !STATE.recorderOpen);
+    updateRecorderUI();
+  });
+  document.getElementById('btn-close-recorder').addEventListener('click', () => {
+    STATE.recorderOpen = false;
+    recorderPanel.classList.add('hidden');
+  });
+  document.getElementById('btn-rec-toggle').addEventListener('click', () => {
+    if (STATE.isRecording) stopRecordingActions();
+    else startRecordingActions();
+  });
+  document.getElementById('btn-rec-play').addEventListener('click', toggleActionPlayback);
+  document.getElementById('btn-rec-clear').addEventListener('click', () => {
+    STATE.recordedEvents = [];
+    STATE.playbackCursorMs = 0;
+    STATE.playbackEventIndex = 0;
+    updateRecorderUI();
+    showToast('Cleared recorded actions');
+  });
+  document.getElementById('rec-scrubber').addEventListener('input', (e) => {
+    const frac = Number(e.target.value) / 1000;
+    const targetMs = frac * getTotalRecordedDurationMs();
+    resetCanvasForPlayback();
+    STATE.playbackCursorMs = targetMs;
+    STATE.playbackEventIndex = 0;
+    while (
+      STATE.playbackEventIndex < STATE.recordedEvents.length &&
+      STATE.recordedEvents[STATE.playbackEventIndex].t <= targetMs
+    ) {
+      applyRecordedEvent(STATE.recordedEvents[STATE.playbackEventIndex]);
+      STATE.playbackEventIndex += 1;
+    }
+    STATE.isDrawing = false;
+    overlayCtx.clearRect(0, 0, STATE.width, STATE.height);
+    updateRecorderUI();
+  });
+  document.querySelectorAll('.rec-speed-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      STATE.playbackSpeed = Number(btn.dataset.recSpeed) || 1;
+      document.querySelectorAll('.rec-speed-btn').forEach(b => {
+        const active = Number(b.dataset.recSpeed) === STATE.playbackSpeed;
+        b.className = `rec-speed-btn px-1.5 py-0.5 rounded ${active ? 'bg-zinc-100 text-zinc-900 font-semibold' : 'bg-[#25252D] text-zinc-300'}`;
+      });
+    });
+  });
+  document.getElementById('video-source-select').addEventListener('change', (e) => {
+    STATE.videoSourceMode = e.target.value;
+    updateRecorderUI();
+  });
+  document.getElementById('btn-export-video').addEventListener('click', () => exportVideoForYouTube());
+  document.getElementById('btn-anim-export-video').addEventListener('click', () => exportVideoForYouTube('animation'));
+
+  // Bare-Bones Animation Timeline Wiring
+  const animBar = document.getElementById('anim-timeline-bar');
+  document.getElementById('btn-toggle-anim').addEventListener('click', () => {
+    STATE.animOpen = !STATE.animOpen;
+    animBar.classList.toggle('hidden', !STATE.animOpen);
+    if (STATE.animOpen && !STATE.animFrames.length) {
+      STATE.animFrames = [captureCurrentFrameSnapshot()];
+      STATE.activeFrameIndex = 0;
+    }
+    syncActiveFrameFromCanvas();
+    renderOnionSkinOverlay();
+    renderAnimationStripUI();
+    updateRecorderUI();
+  });
+  document.getElementById('btn-close-anim').addEventListener('click', () => {
+    STATE.animOpen = false;
+    STATE.isPlayingAnim = false;
+    animBar.classList.add('hidden');
+    onionCtx.clearRect(0, 0, STATE.width, STATE.height);
+    updateRecorderUI();
+  });
+  document.getElementById('btn-anim-add-frame').addEventListener('click', () => {
+    addAnimationFrame(false);
+    updateRecorderUI();
+  });
+  document.getElementById('btn-anim-dup-frame').addEventListener('click', () => {
+    addAnimationFrame(true);
+    updateRecorderUI();
+  });
+  document.getElementById('btn-anim-del-frame').addEventListener('click', () => {
+    deleteAnimationFrame();
+    updateRecorderUI();
+  });
+  document.getElementById('btn-anim-play').addEventListener('click', () => {
+    if (!STATE.animFrames.length) return;
+    syncActiveFrameFromCanvas();
+    STATE.isPlayingAnim = !STATE.isPlayingAnim;
+    STATE.lastAnimTickTime = performance.now();
+    document.getElementById('btn-anim-play').textContent = STATE.isPlayingAnim ? '❚❚ Stop Anim' : '▶ Play Anim';
+    renderOnionSkinOverlay();
+  });
+  document.getElementById('btn-anim-onion').addEventListener('click', (e) => {
+    STATE.onionSkinEnabled = !STATE.onionSkinEnabled;
+    e.target.textContent = `Onion Skin: ${STATE.onionSkinEnabled ? 'ON' : 'OFF'}`;
+    renderOnionSkinOverlay();
+  });
+  document.getElementById('anim-fps-input').addEventListener('change', (e) => {
+    STATE.animFps = Math.max(1, Math.min(30, Number(e.target.value) || 8));
+    e.target.value = String(STATE.animFps);
+  });
+
+  document.getElementById('marker-search').addEventListener('input', (e) => {
+    STATE.searchQuery = e.target.value;
+    renderMarkerDrawer();
+  });
+
+  // Paper & Solvent Settings Popover
+  const settingsPopover = document.getElementById('popover-settings');
+  document.getElementById('btn-studio-settings').addEventListener('click', (e) => {
+    e.stopPropagation();
+    settingsPopover.classList.toggle('hidden');
+  });
+  document.getElementById('close-settings').addEventListener('click', () => {
+    settingsPopover.classList.add('hidden');
+  });
+
+  document.querySelectorAll('.paper-tooth-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      STATE.paperTooth = btn.dataset.paperTooth;
+      document.querySelectorAll('.paper-tooth-btn').forEach(b => {
+        const active = b.dataset.paperTooth === STATE.paperTooth;
+        b.className = `paper-tooth-btn px-2.5 py-1.5 rounded-lg text-xs font-medium ${active ? 'bg-zinc-100 text-zinc-900' : 'bg-[#25252C] text-zinc-300 border border-[#34343E]'}`;
+      });
+      generateBristolPaper();
+    });
+  });
+
+  document.querySelectorAll('.paper-tint-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      STATE.paperTint = btn.dataset.paperTint;
+      document.querySelectorAll('.paper-tint-btn').forEach(b => {
+        const active = b.dataset.paperTint === STATE.paperTint;
+        b.className = `paper-tint-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium ${active ? 'bg-zinc-100 text-zinc-900' : 'bg-[#25252C] text-zinc-300 border border-[#34343E]'}`;
+      });
+      generateBristolPaper();
+    });
+  });
+
+  document.getElementById('slider-diffusion').addEventListener('input', (e) => {
+    STATE.diffusionRate = Number(e.target.value) / 100;
+    document.getElementById('val-diffusion').textContent = `${e.target.value}%`;
+  });
+
+  document.getElementById('slider-evap').addEventListener('input', (e) => {
+    STATE.evaporationRate = Number(e.target.value) / 100;
+    document.getElementById('val-evap').textContent = `${e.target.value}%`;
+  });
+
+  document.getElementById('slider-streaking').addEventListener('input', (e) => {
+    STATE.streakingAmount = Number(e.target.value) / 100;
+    document.getElementById('val-streaking').textContent = `${e.target.value}%`;
+  });
+
+  // High-Resolution Composite PNG Export (safe under file:// unique security origins)
+  document.getElementById('btn-export').addEventListener('click', () => {
+    try {
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = STATE.width;
+      exportCanvas.height = STATE.height;
+      const exCtx = exportCanvas.getContext('2d');
+
+      // Composite Bristol Paper + Optical Alcohol Ink + Graphite + Waterproof Ink
+      exCtx.drawImage(inkCanvas, 0, 0);
+      exCtx.drawImage(graphiteCanvas, 0, 0);
+      exCtx.drawImage(linerCanvas, 0, 0);
+
+      const filename = `atelier-bristol-${new Date().toISOString().slice(0, 10)}.png`;
+
+      if (typeof exportCanvas.toBlob === 'function') {
+        exportCanvas.toBlob((blob) => {
+          if (!blob) {
+            showToast('Unable to generate PNG blob');
+            return;
+          }
+          const blobUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.rel = 'noopener';
+          link.download = filename;
+          link.href = blobUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+          showToast('Exported high-res Bristol illustration');
+        }, 'image/png');
+      } else {
+        const dataUrl = exportCanvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.rel = 'noopener';
+        link.download = filename;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('Exported high-res Bristol illustration');
+      }
+    } catch (err) {
+      console.warn('PNG export fallback:', err);
+      showToast('Export blocked by browser security policy');
+    }
+  });
+
+  // Keyboard Shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+
+    if (e.code === 'Space' && !STATE.spacePressed) {
+      e.preventDefault();
+      STATE.spacePressed = true;
+      viewportEl.style.cursor = 'grab';
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) restoreHistorySnapshot(STATE.historyIndex + 1);
+      else restoreHistorySnapshot(STATE.historyIndex - 1);
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      restoreHistorySnapshot(STATE.historyIndex + 1);
+    } else if (e.key.toLowerCase() === 'b') {
+      setTool('brush');
+    } else if (e.key.toLowerCase() === 'c') {
+      setTool('chisel');
+    } else if (e.key.toLowerCase() === 'o') {
+      setTool('blender');
+    } else if (e.key.toLowerCase() === 'p') {
+      setTool('pencil');
+    } else if (e.key.toLowerCase() === 'm') {
+      setTool('mechpencil');
+    } else if (e.key.toLowerCase() === 'k') {
+      setTool('fude');
+    } else if (e.key.toLowerCase() === 'f') {
+      setTool('fineliner');
+    } else if (e.key.toLowerCase() === 'e') {
+      setTool('eraser');
+    } else if (e.key === '[') {
+      updateNibSize(STATE.nibSize - 2);
+    } else if (e.key === ']') {
+      updateNibSize(STATE.nibSize + 2);
+    } else if (e.key.toLowerCase() === 'r') {
+      fitPaperToScreen();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') {
+      STATE.spacePressed = false;
+      viewportEl.style.cursor = 'crosshair';
+    }
+  });
+
+  // ============================================================================
+  // 13. MAIN 60FPS PHYSICS & RENDERING ANIMATION LOOP
+  // ============================================================================
+  function studioLoop(now = performance.now()) {
+    if (!STATE.isDrawing && STATE.reservoir < 1.0) {
+      STATE.reservoir = Math.min(1.0, STATE.reservoir + 0.015);
+      updateReservoirUI();
+    }
+
+    if (STATE.isPlayingActions) {
+      stepActionPlayback(now);
+    }
+
+    if (STATE.isPlayingAnim && STATE.animFrames.length > 0) {
+      const intervalMs = 1000 / Math.max(1, STATE.animFps);
+      if (now - STATE.lastAnimTickTime >= intervalMs) {
+        STATE.lastAnimTickTime = now;
+        const nextIdx = (STATE.activeFrameIndex + 1) % STATE.animFrames.length;
+        loadAnimationFrame(nextIdx);
+      }
+    }
+
+    stepFluidPhysics();
+    renderInkBufferToCanvas();
+
+    if (STATE.animOpen && !STATE.isPlayingAnim && STATE.onionSkinEnabled && STATE.activeFrameIndex > 0) {
+      renderOnionSkinOverlay();
+    }
+
+    requestAnimationFrame(studioLoop);
+  }
+
+  // ============================================================================
+  // 14. INITIALIZATION
+  // ============================================================================
+  window.onload = function () {
+    [inkCanvas, graphiteCanvas, linerCanvas, onionCanvas, overlayCanvas].forEach(c => {
+      c.width = STATE.width;
+      c.height = STATE.height;
+    });
+    paperContainerEl.style.width = `${STATE.width}px`;
+    paperContainerEl.style.height = `${STATE.height}px`;
+
+    generateBristolPaper();
+    STATE.animFrames = [captureCurrentFrameSnapshot()];
+    STATE.activeFrameIndex = 0;
+    renderAnimationStripUI();
+    updateRecorderUI();
+    saveHistorySnapshot();
+
+    renderDeskTray();
+    renderFamilyFilters();
+    renderMarkerDrawer();
+    fitPaperToScreen();
+
+    window.addEventListener('resize', fitPaperToScreen);
+
+    requestAnimationFrame(studioLoop);
+  };
+})();
+</script>
+</body>
+</html>
